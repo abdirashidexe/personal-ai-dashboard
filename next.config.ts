@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 
+const repo = "/personal-ai-dashboard";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "export",
+  basePath: repo,
+  assetPrefix: repo,
+  trailingSlash: true,
+  images: { unoptimized: true },
   reactCompiler: true,
   turbopack: {
     rules: {

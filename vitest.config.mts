@@ -4,6 +4,7 @@ import path from "path";
 
 export default defineConfig({
   plugins: [react()],
+  base: "/personal-ai-dashboard/",
   test: {
     environment: "node",
     globals: true,
