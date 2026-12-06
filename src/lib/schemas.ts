@@ -1,0 +1,187 @@
+import { z } from "zod";
+
+// ---- enums ----
+export const CategorySchema = z.enum([
+  "home",
+  "shopping",
+  "errands",
+  "study",
+  "religious",
+  "personal",
+  "work",
+  "finance",
+  "other",
+]);
+export type Category = z.infer<typeof CategorySchema>;
+
+export const ItemTypeSchema = z.enum([
+  "task",
+  "event",
+  "routine",
+  "project",
+  "list_item",
+]);
+export type ItemType = z.infer<typeof ItemTypeSchema>;
+
+export const ConditionStatusSchema = z.enum([
+  "unresolved",
+  "active",
+  "dismissed",
+]);
+export type ConditionStatus = z.infer<typeof ConditionStatusSchema>;
+
+// ---- embedded objects ----
+export const ConditionSchema = z.object({
+  text: z.string(),
+  status: ConditionStatusSchema,
+});
+export type Condition = z.infer<typeof ConditionSchema>;
+
+export const DependencySchema = z.object({
+  text: z.string(),
+  itemId: z.string().optional(),
+});
+export type Dependency = z.infer<typeof DependencySchema>;
+
+// ---- Item (single table, all fields optional except discriminants) ----
+export const ItemSchema = z.object({
+  id: z.string(),
+  type: ItemTypeSchema,
+  title: z.string(),
+  status: z.enum(["open", "done"]),
+  category: CategorySchema.optional(),
+  captureId: z.string().optional(),
+  sourceText: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  datePhrase: z.string().optional(),
+  priority: z.enum(["high", "normal"]).optional(),
+
+  // task
+  dueDate: z.string().optional(),   // YYYY-MM-DD
+  durationMin: z.number().optional(),
+  condition: ConditionSchema.optional(),
+  dependency: DependencySchema.optional(),
+
+  // event
+  date: z.string().optional(),      // YYYY-MM-DD
+  startTime: z.string().optional(), // HH:mm
+  endTime: z.string().nullable().optional(),
+
+  // routine
+  recurrence: z.literal("daily").optional(),
+  time: z.string().optional(),      // HH:mm
+
+  // list_item
+  listName: z.string().optional(),
+});
+export type Item = z.infer<typeof ItemSchema>;
+
+// ---- RawCapture ----
+export const RawCaptureSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  createdAt: z.string(),
+  linesIn: z.number(),
+  itemsOut: z.number(),
+});
+export type RawCapture = z.infer<typeof RawCaptureSchema>;
+
+// ---- RoutineCompletion ----
+export const RoutineCompletionSchema = z.object({
+  id: z.string(),
+  itemId: z.string(),
+  date: z.string(), // YYYY-MM-DD
+});
+export type RoutineCompletion = z.infer<typeof RoutineCompletionSchema>;
+
+// ---- Settings ----
+export const SettingsSchema = z.object({
+  id: z.literal("app"),
+  dayStart: z.string(), // HH:mm
+  dayEnd: z.string(),   // HH:mm
+  defaultTaskDurationMin: z.number(),
+  use12h: z.boolean(),
+});
+export type Settings = z.infer<typeof SettingsSchema>;
+
+export const DEFAULT_SETTINGS: Settings = {
+  id: "app",
+  dayStart: "07:00",
+  dayEnd: "22:00",
+  defaultTaskDurationMin: 30,
+  use12h: true,
+};
+
+// ---- DraftItem (held in sessionStorage before acceptance) ----
+export const DraftItemSchema = z.object({
+  id: z.string(),
+  type: ItemTypeSchema,
+  title: z.string(),
+  category: CategorySchema.optional(),
+  sourceText: z.string(),
+  captureId: z.string().optional(),
+  datePhrase: z.string().optional(),
+  priority: z.enum(["high", "normal"]).optional(),
+
+  // task
+  dueDate: z.string().optional(),
+  durationMin: z.number().optional(),
+  condition: ConditionSchema.optional(),
+  dependency: DependencySchema.optional(),
+
+  // event
+  date: z.string().optional(),
+  startTime: z.string().optional(),
+  endTime: z.string().nullable().optional(),
+
+  // routine
+  recurrence: z.literal("daily").optional(),
+  time: z.string().optional(),
+
+  // list_item
+  listName: z.string().optional(),
+});
+export type DraftItem = z.infer<typeof DraftItemSchema>;
+
+// ---- NeedsReview ----
+export const NeedsReviewSchema = z.object({
+  sourceText: z.string(),
+  reason: z.string(),
+});
+export type NeedsReview = z.infer<typeof NeedsReviewSchema>;
+
+// ---- OrganiseResult ----
+export const OrganiseResultSchema = z.object({
+  drafts: z.array(DraftItemSchema),
+  needsReview: z.array(NeedsReviewSchema),
+  linesIn: z.number(),
+  itemsOut: z.number(),
+  captureId: z.string(),
+});
+export type OrganiseResult = z.infer<typeof OrganiseResultSchema>;
+
+// ---- FocusSession ----
+export const FocusSessionSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(["running", "paused", "finished"]),
+  startedAt: z.string(),            // ISO timestamp of first start
+  runningSince: z.string().nullable(), // ISO when currently running; null when paused/finished
+  accumulatedMs: z.number(),        // milliseconds banked from previous running stretches
+  finishedAt: z.string().optional(),
+  durationMs: z.number().optional(), // frozen on finish
+});
+export type FocusSession = z.infer<typeof FocusSessionSchema>;
+
+// ---- ExportBundle ----
+export const ExportBundleSchema = z.object({
+  exportedAt: z.string(),
+  version: z.literal(1),
+  items: z.array(ItemSchema),
+  rawCaptures: z.array(RawCaptureSchema),
+  routineCompletions: z.array(RoutineCompletionSchema),
+  settings: SettingsSchema.optional(),
+  focusSessions: z.array(FocusSessionSchema).default([]),
+});
+export type ExportBundle = z.infer<typeof ExportBundleSchema>;
