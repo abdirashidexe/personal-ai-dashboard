@@ -1,0 +1,8 @@
+:HL["/personal-ai-dashboard/_next/static/chunks/2swv2oxa2q8_e.css","style"]
+:HL["/personal-ai-dashboard/_next/static/media/34c58fc38e31639a-s.p.1s123piy9_v1m.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/personal-ai-dashboard/_next/static/media/67ff7386ca3ee52c-s.p.3slq8sz4zhb1g.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/personal-ai-dashboard/_next/static/media/78eb2d37ccba2007-s.p.2csanl8cs02r-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/personal-ai-dashboard/_next/static/media/ab56636924653a94-s.p.3cik_s2si-ft-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/personal-ai-dashboard/_next/static/media/e368dbf2d3b24ea3-s.p.20jfceqj9zyw9.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+1:[["children",{"s":"__PAGE__","h":128}]]
+0:{"b":"4WBnVfLcWlJJQNMp4b4YD","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
