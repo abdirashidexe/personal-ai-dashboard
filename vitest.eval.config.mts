@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       globals: true,
+      pool: "vmThreads",
       include: ["src/eval/**/*.eval.ts"],
       env,
       // No timeout here — individual tests set their own generous limits.

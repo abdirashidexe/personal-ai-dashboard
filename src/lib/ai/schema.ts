@@ -80,10 +80,34 @@ export type ModelOutput = z.infer<typeof ModelOutputSchema>;
  * JSON Schema object derived from ModelOutputSchema — passed as `format` to
  * Ollama so it constrains the model's output via grammar-based sampling.
  * The `$schema` field is stripped; Ollama does not need it.
+ *
+ * Post-generation patch: `c` (category) is added to the items `required` array
+ * so the grammar forces the model to output a category on every item.
+ * Zod keeps `c` optional so existing tests and fallback handling are unaffected.
  */
 export const modelOutputJsonSchema: Record<string, unknown> = (() => {
   const full = z.toJSONSchema(ModelOutputSchema) as Record<string, unknown>;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { $schema: _ignored, ...rest } = full;
+
+  // Patch: add "c" to the required array of the per-item schema so the
+  // grammar-based sampler always emits a category.
+  try {
+    const schema = rest as {
+      properties: {
+        items: {
+          items: { required?: string[] };
+        };
+      };
+    };
+    const itemSchema = schema.properties.items.items;
+    if (Array.isArray(itemSchema.required) && !itemSchema.required.includes("c")) {
+      itemSchema.required = [...itemSchema.required, "c"];
+    }
+  } catch {
+    // If the generated schema shape ever changes, the patch fails silently
+    // and behaviour degrades gracefully (category becomes optional again).
+  }
+
   return rest;
 })();

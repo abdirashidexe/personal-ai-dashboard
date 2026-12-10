@@ -1,0 +1,81 @@
+{
+  "ai": {
+    "original": {
+      "passed": 17,
+      "total": 19
+    },
+    "harder": {
+      "passed": 10,
+      "total": 14
+    }
+  },
+  "rules": {
+    "original": {
+      "passed": 19,
+      "total": 19
+    },
+    "harder": {
+      "passed": 2,
+      "total": 14
+    }
+  },
+  "elapsedMs": 202305,
+  "batchOrigins": [
+    "ai",
+    "ai",
+    "ai",
+    "ai",
+    "ai",
+    "ai",
+    "ai"
+  ],
+  "failingOriginal": [
+    {
+      "input": "Hang the laundry after the dishes",
+      "checks": [
+        "type=task ✓",
+        "cat: expected home, got personal",
+        "dep ✓"
+      ]
+    },
+    {
+      "input": "Prepare for the exam",
+      "checks": [
+        "type: expected task, got project",
+        "cat=study ✓"
+      ]
+    }
+  ],
+  "failingHarder": [
+    {
+      "input": "Interview prep: practice behavioral questions",
+      "checks": [
+        "type: expected task, got project",
+        "cat=work ✓"
+      ]
+    },
+    {
+      "input": "Need to renew my passport",
+      "checks": [
+        "type=task ✓",
+        "cat: expected errands, got finance"
+      ]
+    },
+    {
+      "input": "Sprint planning next Monday at 10am",
+      "checks": [
+        "type=event ✓",
+        "cat: expected work, got none",
+        "date ✓",
+        "time ✓"
+      ]
+    },
+    {
+      "input": "Finish reading Deep Work by end of week",
+      "checks": [
+        "type=task ✓",
+        "cat: expected personal, got work"
+      ]
+    }
+  ]
+}

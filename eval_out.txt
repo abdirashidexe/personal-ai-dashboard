@@ -1,0 +1,29 @@
+
+> personal-ai-dashboard@0.1.0 eval:ai
+> vitest run --config vitest.eval.config.mts
+
+
+ RUN  v5.1.1 C:/Users/abdir/Documents/_Personal/Apps/personal-ai-dashboard
+
+ ❯ src/eval/ai.eval.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/eval/ai.eval.ts [ src/eval/ai.eval.ts ]
+TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ src/eval/ai.eval.ts:324:1
+    322| // ── Eval suite ─────────────────────────────────────────────────────…
+    323|
+    324| describe("eval:ai — real Ollama model", () => {
+       | ^
+    325|   beforeAll(() => {
+    326|     if (!MODEL) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  15:21:24
+   Duration  1.88s (worker 86%, environment 14%)
+

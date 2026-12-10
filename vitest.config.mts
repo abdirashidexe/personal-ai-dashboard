@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    pool: "vmThreads",
     setupFiles: [],
     // Exclude the eval script from the main suite — run it with npm run eval:ai
     exclude: ["**/node_modules/**", "src/eval/**"],

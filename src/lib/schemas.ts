@@ -155,10 +155,29 @@ export const DraftItemSchema = z.object({
 });
 export type DraftItem = z.infer<typeof DraftItemSchema>;
 
+// ---- ReviewSuggestion ----
+/**
+ * Pre-filled suggestion attached to a needs-review entry.
+ * Currently only produced for "time without date" cases (clock time → event today).
+ */
+export const ReviewSuggestionSchema = z.object({
+  /** The item type the suggestion proposes (always "event" for now). */
+  type: z.literal("event"),
+  /** Today's date (YYYY-MM-DD). Marked uncertain so the user can change it. */
+  date: z.string(),
+  /** Extracted start time (HH:mm). */
+  startTime: z.string(),
+  /** Always true — the date is assumed, the user must confirm. */
+  uncertain: z.literal(true),
+});
+export type ReviewSuggestion = z.infer<typeof ReviewSuggestionSchema>;
+
 // ---- NeedsReview ----
 export const NeedsReviewSchema = z.object({
   sourceText: z.string(),
   reason: z.string(),
+  /** Optional pre-filled suggestion for one-tap acceptance. */
+  suggestion: ReviewSuggestionSchema.optional(),
 });
 export type NeedsReview = z.infer<typeof NeedsReviewSchema>;
 

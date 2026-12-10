@@ -172,6 +172,56 @@ describe("NeedsReviewCard — XSS safety", () => {
   }
 });
 
+describe("NeedsReviewCard — suggestion XSS safety", () => {
+  it("renders suggestion.startTime safely even with a malicious value", () => {
+    const entry: NeedsReview = {
+      sourceText: "Call at 3pm",
+      reason: "Has a time but no date context",
+      suggestion: {
+        type: "event",
+        date: "2026-12-10",
+        // Hypothetically malicious startTime — in practice always "HH:mm"
+        startTime: '<script>alert(1)</script>',
+        uncertain: true,
+      },
+    };
+    const html = renderToStaticMarkup(
+      <NeedsReviewCard entry={entry} captureId="cap1" onAccepted={vi.fn()} />
+    );
+    expect(containsRawTag(html, "script")).toBe(false);
+    expect(hasXssAttribute(html)).toBe(false);
+    expect(html).toContain("&lt;");
+  });
+
+  it("renders 'Accept as event' button when suggestion is present", () => {
+    const entry: NeedsReview = {
+      sourceText: "Call at 3pm",
+      reason: "Has a time but no date context",
+      suggestion: {
+        type: "event",
+        date: "2026-12-10",
+        startTime: "15:00",
+        uncertain: true,
+      },
+    };
+    const html = renderToStaticMarkup(
+      <NeedsReviewCard entry={entry} captureId="cap1" onAccepted={vi.fn()} />
+    );
+    expect(html).toContain("Accept as event");
+  });
+
+  it("does NOT render 'Accept as event' button when suggestion is absent", () => {
+    const entry: NeedsReview = {
+      sourceText: "???",
+      reason: "Too short to process",
+    };
+    const html = renderToStaticMarkup(
+      <NeedsReviewCard entry={entry} captureId="cap1" onAccepted={vi.fn()} />
+    );
+    expect(html).not.toContain("Accept as event");
+  });
+});
+
 // ---- ItemRow tests ----
 
 describe("ItemRow — XSS safety", () => {

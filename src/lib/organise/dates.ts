@@ -18,7 +18,7 @@ import {
 } from "date-fns";
 
 /** Formats a Date as YYYY-MM-DD local */
-function toYMD(d: Date): string {
+export function toYMD(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }
 

@@ -15,7 +15,7 @@ export function NeedsReviewCard({ entry, captureId, onAccepted }: NeedsReviewCar
   const [title, setTitle] = useState(entry.sourceText);
   const [accepted, setAccepted] = useState(false);
 
-  async function handleAccept() {
+  async function handleAcceptAsTask() {
     await createItem({
       id: nanoid(),
       type: "task",
@@ -23,6 +23,22 @@ export function NeedsReviewCard({ entry, captureId, onAccepted }: NeedsReviewCar
       status: "open",
       sourceText: entry.sourceText,
       captureId,
+    });
+    setAccepted(true);
+    onAccepted();
+  }
+
+  async function handleAcceptAsEvent() {
+    if (!entry.suggestion) return;
+    await createItem({
+      id: nanoid(),
+      type: "event",
+      title,
+      status: "open",
+      sourceText: entry.sourceText,
+      captureId,
+      date: entry.suggestion.date,
+      startTime: entry.suggestion.startTime,
     });
     setAccepted(true);
     onAccepted();
@@ -39,18 +55,45 @@ export function NeedsReviewCard({ entry, captureId, onAccepted }: NeedsReviewCar
     );
   }
 
+  const { suggestion } = entry;
+
   return (
     <div className="card card-tint pop-rust p-5">
       <p className="mb-2 text-xs font-medium italic text-rust-deep">{entry.reason}</p>
+
+      {suggestion && (
+        <p className="mb-3 text-xs text-muted">
+          Suggested:{" "}
+          <span className="font-medium text-foreground">
+            {suggestion.type} today at {suggestion.startTime}
+          </span>{" "}
+          <span className="italic">(date uncertain — confirm or change below)</span>
+        </p>
+      )}
+
       <input
         type="text"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         className="field"
       />
-      <button onClick={handleAccept} className="btn btn-primary btn-sm mt-3">
-        Accept as task
-      </button>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {suggestion && (
+          <button
+            onClick={handleAcceptAsEvent}
+            className="btn btn-primary btn-sm"
+          >
+            Accept as event
+          </button>
+        )}
+        <button
+          onClick={handleAcceptAsTask}
+          className={suggestion ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
+        >
+          Accept as task
+        </button>
+      </div>
     </div>
   );
 }

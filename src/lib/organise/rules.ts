@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import type { DraftItem, NeedsReview, Category } from "@/lib/schemas";
-import { resolveRelativeDate, extractTime, extractDuration } from "./dates";
+import { resolveRelativeDate, extractTime, extractDuration, toYMD } from "./dates";
 import type { Chunk } from "./split";
 
 type RuleResult = { kind: "draft"; item: DraftItem } | { kind: "review"; entry: NeedsReview };
@@ -8,8 +8,10 @@ type RuleResult = { kind: "draft"; item: DraftItem } | { kind: "review"; entry: 
 // ---- Category keyword map ----
 const CATEGORY_KEYWORDS: Array<{ keywords: string[]; category: Category }> = [
   { keywords: ["gym", "exercise", "workout", "run", "yoga", "sport"], category: "personal" },
-  { keywords: ["pray", "prayer", "mosque", "church", "worship", "quran", "dua"], category: "religious" },
-  { keywords: ["rent", "bill", "invoice", "tax", "bank", "pay", "salary", "budget", "finance", "loan"], category: "finance" },
+  // dhikr / salah / salat are common Islamic devotional terms not covered by the original list
+  { keywords: ["pray", "prayer", "mosque", "church", "worship", "quran", "dua", "dhikr", "salah", "salat"], category: "religious" },
+  // invest / portfolio added for finance detection
+  { keywords: ["rent", "bill", "invoice", "tax", "bank", "pay", "salary", "budget", "finance", "loan", "invest", "portfolio"], category: "finance" },
   { keywords: ["essay", "exam", "class", "lecture", "study", "homework", "assignment", "course", "school", "university", "college"], category: "study" },
   { keywords: ["buy", "shop", "grocery", "groceries", "supermarket", "milk", "bread", "eggs"], category: "shopping" },
   { keywords: ["errand", "post office", "dry clean", "pick up", "drop off", "pharmacy"], category: "errands" },
@@ -17,7 +19,8 @@ const CATEGORY_KEYWORDS: Array<{ keywords: string[]; category: Category }> = [
   { keywords: ["home", "house", "clean", "wash", "dishes", "laundry", "vacuum", "cook", "garden"], category: "home" },
 ];
 
-function detectCategory(text: string): Category | undefined {
+/** Returns the best-matching category for `text`, or undefined when no keyword fires. */
+export function detectCategory(text: string): Category | undefined {
   const lower = text.toLowerCase();
   for (const { keywords, category } of CATEGORY_KEYWORDS) {
     if (keywords.some((kw) => lower.includes(kw))) return category;
@@ -153,12 +156,19 @@ export function organiseChunk(
   }
 
   // Explicit time without a resolved date → needs review (time present but no date context)
+  // Pre-fill a suggestion: "event today at <time>, uncertain" so confirming is one tap.
   if (extractedTime && !resolvedDate) {
     return {
       kind: "review",
       entry: {
         sourceText: source,
         reason: "Has a time but no date context (add today, tonight, or a weekday)",
+        suggestion: {
+          type: "event" as const,
+          date: toYMD(now),
+          startTime: extractedTime,
+          uncertain: true as const,
+        },
       },
     };
   }
