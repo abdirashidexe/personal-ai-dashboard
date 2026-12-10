@@ -1,7 +1,7 @@
 2:"$Sreact.fragment"
-3:"/personal-ai-dashboard/_next/static/chunks/3p9nnjhgkf5kb.js"
-4:"/personal-ai-dashboard/_next/static/chunks/1gf7uwfbe_ik3.js"
-5:"/personal-ai-dashboard/_next/static/chunks/32byc6w8ex3cz.js"
+3:"/personal-ai-dashboard/_next/static/chunks/2ufp-ugpd55eg.js"
+4:"/personal-ai-dashboard/_next/static/chunks/39dpmfdr6uogi.js"
+5:"/personal-ai-dashboard/_next/static/chunks/1ckojn6-g6ryy.js"
 6:I[39756,["$3","$4","$5"],"default"]
 7:I[37457,["$3","$4","$5"],"default"]
 c:I[47257,["$3","$4","$5"],"ClientPageRoot"]
@@ -19,7 +19,7 @@ e:I[73842,["$3","$4","$5","$d"],"default"]
 a:X
 b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$2","c",{"children":[["$","$Lc",null,{"Component":"$e","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@f","$@10"]}}],[["$","script","script-0",{"src":"/personal-ai-dashboard/_next/static/chunks/3_1xrbx-im90y.js","async":true}]],["$","$L11",null,{"children":["$","$12",null,{"name":"Next.MetadataOutlet","children":"$@13"}]}]]}],"p":"$@14","v":null,"s":"$a"}}]]
 1:[["children",{"s":"focus","h":64,"d":{"r":["$","$2","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
-0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$L16",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L18",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$12",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Organiser"}],["$","meta","1",{"name":"description","content":"Local-first personal organiser"}],["$","link","2",{"rel":"icon","href":"/personal-ai-dashboard/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","$L19","3",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1a","v":null,"s":"$a"}},"a":"$@1b","u":"$@1c","b":"4WBnVfLcWlJJQNMp4b4YD"}
+0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$L16",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L18",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$12",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Organiser"}],["$","meta","1",{"name":"description","content":"Local-first personal organiser"}],["$","link","2",{"rel":"icon","href":"/personal-ai-dashboard/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","$L19","3",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1a","v":null,"s":"$a"}},"a":"$@1b","u":"$@1c","b":"gxXF7fQ7jwVTpeuuictJ9"}
 f:{}
 10:"$b:0:1:d:r:props:children:0:props:serverProvidedParams:params"
 13:null
