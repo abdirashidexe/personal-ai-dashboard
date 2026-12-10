@@ -35,8 +35,14 @@ export function useAllCaptures(): RawCapture[] {
 
 export function useSettings(): Settings {
   return (
-    useLiveQuery(() => db.settings.get("app"), [], DEFAULT_SETTINGS) ??
-    DEFAULT_SETTINGS
+    useLiveQuery(
+      () =>
+        db.settings
+          .get("app")
+          .then((s) => ({ ...DEFAULT_SETTINGS, ...(s ?? {}) })),
+      [],
+      DEFAULT_SETTINGS
+    ) ?? DEFAULT_SETTINGS
   );
 }
 

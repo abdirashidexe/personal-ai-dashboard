@@ -3,9 +3,8 @@ import { Suspense } from "react";
 import { Fraunces, Jost, Space_Mono } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
-import { InlineScript } from "@/components/InlineScript";
 import { Backdrop } from "@/components/retro/Backdrop";
-import { themeInitScript } from "@/lib/theme";
+import { BASE_PATH } from "@/lib/basePath";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -43,7 +42,27 @@ export default function RootLayout({
       className={`h-full ${fraunces.variable} ${jost.variable} ${spaceMono.variable}`}
     >
       <head>
-        <InlineScript html={themeInitScript} />
+        {/* Theme init: runs synchronously before first paint to prevent flash. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src={`${BASE_PATH}/theme-init.js`} />
+        {/*
+          Restrictive CSP: allow fetch only to self and loopback Ollama origins.
+          No default-src or script-src: static export requires inline scripts.
+        */}
+        <meta
+          httpEquiv="Content-Security-Policy"
+          content={[
+            "connect-src 'self'",
+            "http://127.0.0.1:*",
+            "http://localhost:*",
+            "http://[::1]:*",
+            "https://127.0.0.1:*",
+            "https://localhost:*",
+            "https://[::1]:*",
+            "; object-src 'none'",
+            "; base-uri 'self'",
+          ].join(" ")}
+        />
       </head>
       <body className="min-h-full">
         <Backdrop />

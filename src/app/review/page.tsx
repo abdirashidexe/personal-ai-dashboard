@@ -2,15 +2,17 @@
 
 import { useEffect, useState, startTransition } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, X, ChevronLeft } from "lucide-react";
+import { ChevronLeft, Loader, XCircle } from "lucide-react";
 import Link from "next/link";
-import type { DraftItem, NeedsReview, OrganiseResult } from "@/lib/schemas";
-import { ItemEditor } from "@/components/ItemEditor";
+import type { DraftItem, OrganiseResult } from "@/lib/schemas";
+import { DraftCard } from "@/components/review/DraftCard";
+import { NeedsReviewCard } from "@/components/review/NeedsReviewCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Section } from "@/components/Section";
 import { EmptyState } from "@/components/EmptyState";
 import { createItem } from "@/db/repositories/items";
-import { nanoid } from "nanoid";
+import { useAiOrganise } from "@/lib/ai/useAiOrganise";
+import { OllamaHelpInline } from "@/components/review/OllamaHelpInline";
 
 type ReviewData = { result: OrganiseResult; drafts: DraftItem[] } | null;
 
@@ -24,20 +26,46 @@ export default function ReviewPage() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
 
-  // Read from sessionStorage once after navigation — single setState call.
+  // AI streaming state
+  const ai = useAiOrganise(captureId);
+  const isRunning = ai.status === "running";
+  const isWarmingUp = isRunning && ai.processed === 0;
+
+  // Poll sessionStorage for updates while AI is running (or for instant load on basic path)
   useEffect(() => {
     if (!captureId) return;
-    const raw = sessionStorage.getItem(`drafts:${captureId}`);
-    if (!raw) return;
-    try {
-      const parsed: OrganiseResult = JSON.parse(raw);
-      startTransition(() => {
-        setReviewData({ result: parsed, drafts: parsed.drafts });
-      });
-    } catch {
-      // ignore
+
+    function loadFromStorage() {
+      const raw = sessionStorage.getItem(`drafts:${captureId}`);
+      if (!raw) return;
+      try {
+        const parsed: OrganiseResult = JSON.parse(raw);
+        startTransition(() => {
+          setReviewData((prev) => {
+            // Merge new drafts in — accept/discard state stays intact.
+            if (!prev) {
+              return { result: parsed, drafts: parsed.drafts };
+            }
+            // Preserve any edits the user has already made.
+            const editedById = new Map(prev.drafts.map((d) => [d.id, d]));
+            const merged = parsed.drafts.map(
+              (d) => editedById.get(d.id) ?? d
+            );
+            return { result: parsed, drafts: merged };
+          });
+        });
+      } catch {
+        // ignore
+      }
     }
-  }, [captureId]);
+
+    loadFromStorage();
+
+    if (!isRunning) return;
+    // Poll while AI is running to pick up each batch as it arrives.
+    const interval = setInterval(loadFromStorage, 400);
+    return () => clearInterval(interval);
+  }, [captureId, isRunning, ai.processed]);
 
   const result = reviewData?.result ?? null;
   const drafts = reviewData?.drafts ?? [];
@@ -58,19 +86,18 @@ export default function ReviewPage() {
     );
   }
 
-  if (!result) {
+  if (!result && !isRunning) {
     return (
-      <div className="py-16 text-center font-display text-lg italic text-muted">Loading…</div>
+      <div className="py-16 text-center font-display text-lg italic text-muted">
+        Loading…
+      </div>
     );
   }
 
   if (done) {
     return (
       <EmptyState message="Done! Items saved.">
-        <Link
-          href="/"
-          className="btn btn-primary mt-5"
-        >
+        <Link href="/" className="btn btn-primary mt-5">
           Back to Today
         </Link>
       </EmptyState>
@@ -89,10 +116,10 @@ export default function ReviewPage() {
   }
 
   async function acceptDraft(draft: DraftItem) {
-    await createItem({
-      ...draft,
-      status: "open",
-    });
+    // Strip review-only fields before persisting.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { origin: _o, uncertain: _u, ...clean } = draft;
+    await createItem({ ...clean, status: "open" });
     setAccepted((prev) => new Set(prev).add(draft.id));
   }
 
@@ -111,7 +138,21 @@ export default function ReviewPage() {
   const pending = drafts.filter(
     (d) => !accepted.has(d.id) && !discarded.has(d.id)
   );
-  const totalReviewable = drafts.length + result.needsReview.length;
+  const totalReviewable = drafts.length + (result?.needsReview.length ?? 0);
+
+  // ---- Derive origin label for subtitle ----
+  const aiCount = drafts.filter((d) => d.origin === "ai").length;
+  const basicCount = drafts.filter((d) => d.origin !== "ai").length;
+  let organiserLabel = "Basic organisation (no AI)";
+  if (aiCount > 0 && basicCount === 0) {
+    organiserLabel = "AI organisation";
+  } else if (aiCount > 0 && basicCount > 0) {
+    organiserLabel = "AI + Basic organisation";
+  }
+  // While still running, don't show a label yet.
+  const showLabel = !isRunning || ai.processed > 0;
+
+  const linesIn = result?.linesIn ?? (isRunning ? ai.total : 0);
 
   return (
     <div>
@@ -129,19 +170,64 @@ export default function ReviewPage() {
         }
         subtitle={
           <>
-            {result.linesIn} line{result.linesIn !== 1 ? "s" : ""} in &rarr;{" "}
+            {linesIn} line{linesIn !== 1 ? "s" : ""} in &rarr;{" "}
             {totalReviewable} item{totalReviewable !== 1 ? "s" : ""} out
-            {" · "}
-            <span className="font-medium text-ink">Basic organisation</span>
+            {showLabel && (
+              <>
+                {" · "}
+                <span className="font-medium text-ink">{organiserLabel}</span>
+              </>
+            )}
           </>
         }
       />
 
+      {/* AI progress bar */}
+      {isRunning && (
+        <div className="mb-6 rounded-2xl border-2 border-outline bg-card p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-sm text-muted">
+              {isWarmingUp ? (
+                <>
+                  <Loader size={14} className="animate-spin text-teal" />
+                  <span>Warming up the local model…</span>
+                </>
+              ) : (
+                <>
+                  <Loader size={14} className="animate-spin text-teal" />
+                  <span>
+                    Organising {ai.processed} of {ai.total}…
+                  </span>
+                </>
+              )}
+            </div>
+            <button
+              onClick={ai.cancel}
+              className="flex items-center gap-1.5 rounded-full border-2 border-outline px-3 py-1 text-xs font-semibold text-muted transition-colors hover:border-danger hover:text-danger"
+            >
+              <XCircle size={12} />
+              Cancel
+            </button>
+          </div>
+          {!isWarmingUp && ai.total > 0 && (
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
+              <div
+                className="h-full rounded-full bg-teal transition-all"
+                style={{ width: `${(ai.processed / ai.total) * 100}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Transport error help */}
+      {ai.transportError && <OllamaHelpInline />}
+
       {/* Needs-review entries */}
-      {result.needsReview.length > 0 && (
+      {(result?.needsReview.length ?? 0) > 0 && (
         <Section title="Needs review" tone="mustard" bare>
           <div className="space-y-5">
-            {result.needsReview.map((nr, i) => (
+            {result!.needsReview.map((nr, i) => (
               <NeedsReviewCard
                 key={i}
                 entry={nr}
@@ -163,7 +249,9 @@ export default function ReviewPage() {
                 className="rounded-2xl border-2 border-dashed border-line p-4 opacity-70"
               >
                 <p className="text-sm text-muted line-through">{draft.title}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal">Accepted ✓</p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal">
+                  Accepted ✓
+                </p>
               </div>
             );
           }
@@ -174,7 +262,9 @@ export default function ReviewPage() {
                 className="rounded-2xl border-2 border-dashed border-line p-4 opacity-50"
               >
                 <p className="text-sm text-faint line-through">{draft.title}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-faint">Discarded</p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-faint">
+                  Discarded
+                </p>
               </div>
             );
           }
@@ -188,10 +278,25 @@ export default function ReviewPage() {
             />
           );
         })}
+
+        {/* Skeleton placeholders while AI is processing */}
+        {isRunning && drafts.length === 0 && (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="animate-pulse rounded-2xl border-2 border-dashed border-line p-5"
+              >
+                <div className="mb-2 h-4 w-3/4 rounded bg-line" />
+                <div className="h-3 w-1/4 rounded bg-line" />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Accept all button */}
-      {pending.length > 0 && (
+      {/* Accept all — only once AI is done or for basic path */}
+      {!isRunning && pending.length > 0 && (
         <div className="flex items-center justify-between border-t-[3px] border-dotted border-line pt-5">
           <p className="eyebrow">
             {pending.length} item{pending.length !== 1 ? "s" : ""} pending
@@ -206,12 +311,9 @@ export default function ReviewPage() {
         </div>
       )}
 
-      {pending.length === 0 && drafts.length > 0 && !done && (
+      {!isRunning && pending.length === 0 && drafts.length > 0 && !done && (
         <div className="py-4 text-center">
-          <Link
-            href="/"
-            className="btn btn-primary"
-          >
+          <Link href="/" className="btn btn-primary">
             Back to Today
           </Link>
         </div>
@@ -220,126 +322,3 @@ export default function ReviewPage() {
   );
 }
 
-// ---- Sub-components ----
-
-function DraftCard({
-  draft,
-  onChange,
-  onAccept,
-  onDiscard,
-}: {
-  draft: DraftItem;
-  onChange: (d: DraftItem) => void;
-  onAccept: () => void;
-  onDiscard: () => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <div className="card pop-olive p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1">
-          <p className="text-[0.95rem] font-medium text-ink">{draft.title}</p>
-          <p className="mt-1 font-mono text-[0.7rem] text-muted">
-            {draft.type}
-            {draft.category ? ` · ${draft.category}` : ""}
-            {draft.dueDate ? ` · due ${draft.dueDate}` : ""}
-            {draft.date ? ` · ${draft.date}` : ""}
-            {draft.startTime ? ` at ${draft.startTime}` : ""}
-            {draft.durationMin ? ` · ${draft.durationMin}m` : ""}
-          </p>
-          {draft.condition && (
-            <p className="mt-1 text-xs font-medium italic text-rust-deep">
-              if {draft.condition.text}
-            </p>
-          )}
-          {draft.dependency && (
-            <p className="mt-0.5 text-xs italic text-muted">
-              after {draft.dependency.text}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setExpanded(!expanded)}
-            className="btn btn-ghost btn-sm"
-          >
-            {expanded ? "Less" : "Edit"}
-          </button>
-          <button
-            onClick={onDiscard}
-            className="icon-btn icon-btn-danger"
-            title="Discard"
-          >
-            <X size={15} />
-          </button>
-          <button
-            onClick={onAccept}
-            className="icon-btn icon-btn-success"
-            title="Accept"
-          >
-            <Check size={15} strokeWidth={2.5} />
-          </button>
-        </div>
-      </div>
-      {expanded && (
-        <div className="mt-4 border-t-[1.5px] border-dashed border-line pt-4">
-          <ItemEditor draft={draft} onChange={onChange} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function NeedsReviewCard({
-  entry,
-  captureId,
-  onAccepted,
-}: {
-  entry: NeedsReview;
-  captureId: string;
-  onAccepted: () => void;
-}) {
-  const [title, setTitle] = useState(entry.sourceText);
-  const [accepted, setAccepted] = useState(false);
-
-  async function handleAccept() {
-    await createItem({
-      id: nanoid(),
-      type: "task",
-      title,
-      status: "open",
-      sourceText: entry.sourceText,
-      captureId,
-    });
-    setAccepted(true);
-    onAccepted();
-  }
-
-  if (accepted) {
-    return (
-      <div className="rounded-2xl border-2 border-dashed border-line p-4 opacity-70">
-        <p className="text-sm text-muted line-through">{title}</p>
-        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal">Accepted ✓</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="card card-tint pop-rust p-5">
-      <p className="mb-2 text-xs font-medium italic text-rust-deep">{entry.reason}</p>
-      <input
-        type="text"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="field"
-      />
-      <button
-        onClick={handleAccept}
-        className="btn btn-primary btn-sm mt-3"
-      >
-        Accept as task
-      </button>
-    </div>
-  );
-}

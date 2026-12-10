@@ -2,13 +2,16 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
-import { Download, Upload, Trash2 } from "lucide-react";
+import { Download, Upload, Trash2, Cpu, CheckCircle, XCircle, AlertCircle, Loader } from "lucide-react";
 import { useSettings } from "@/db/hooks";
 import { saveSettings } from "@/db/repositories/settings";
 import { exportAll, importAll, clearAll } from "@/db/repositories/backup";
 import type { Settings } from "@/lib/schemas";
 import { PageHeader } from "@/components/PageHeader";
 import { Starburst } from "@/components/retro/shapes";
+import { validateBaseUrl } from "@/lib/ai/baseUrl";
+import { testConnection } from "@/lib/ai/ollama";
+import type { ConnectionTestResult } from "@/lib/ai/ollama";
 
 export default function SettingsPage() {
   const settings = useSettings();
@@ -140,6 +143,9 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* Local AI */}
+      <LocalAiCard settings={settings} onSave={handleChange} />
+
       {/* Data management */}
       <div className="card pop-olive mb-8 p-6">
         <h2 className="mb-5 font-display text-2xl font-bold text-ink">Data</h2>
@@ -234,6 +240,246 @@ export default function SettingsPage() {
           ← Back to Today
         </Link>
       </div>
+    </div>
+  );
+}
+
+// ---- Local AI card ----
+
+function LocalAiCard({
+  settings,
+  onSave,
+}: {
+  settings: Settings;
+  onSave: (patch: Partial<Omit<Settings, "id">>) => Promise<void>;
+}) {
+  const aiEnabled = settings.aiEnabled ?? false;
+  const baseUrl = settings.ollamaBaseUrl ?? "http://127.0.0.1:11434";
+  const model = settings.ollamaModel ?? "";
+
+  const [urlDraft, setUrlDraft] = useState(baseUrl);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [modelDraft, setModelDraft] = useState(model);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
+
+  function handleUrlChange(value: string) {
+    setUrlDraft(value);
+    setUrlError(null);
+    setTestResult(null);
+  }
+
+  async function handleUrlBlur() {
+    const v = validateBaseUrl(urlDraft);
+    if (!v.ok) {
+      setUrlError(v.reason);
+      return;
+    }
+    setUrlError(null);
+    if (v.origin !== baseUrl) {
+      await onSave({ ollamaBaseUrl: v.origin });
+    }
+  }
+
+  async function handleModelChange(value: string) {
+    setModelDraft(value);
+    setTestResult(null);
+    await onSave({ ollamaModel: value });
+  }
+
+  async function handleTest() {
+    const v = validateBaseUrl(urlDraft);
+    if (!v.ok) {
+      setUrlError(v.reason);
+      return;
+    }
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await testConnection(v.origin, modelDraft);
+      setTestResult(result);
+      // If test returned models and none is selected, leave model blank.
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  async function handleToggle() {
+    await onSave({ aiEnabled: !aiEnabled });
+  }
+
+  const urlValid = !urlError && validateBaseUrl(urlDraft).ok;
+
+  return (
+    <div className="card pop-teal mb-8 p-6">
+      <div className="mb-5 flex items-center gap-3">
+        <Cpu size={20} className="text-teal shrink-0" />
+        <h2 className="font-display text-2xl font-bold text-ink">Local AI</h2>
+        <span className="ml-auto">
+          <button
+            onClick={handleToggle}
+            aria-pressed={aiEnabled}
+            className={[
+              "relative inline-flex h-6 w-11 items-center rounded-full border-2 border-outline transition-colors",
+              aiEnabled ? "bg-teal" : "bg-line",
+            ].join(" ")}
+            title={aiEnabled ? "Disable AI organisation" : "Enable AI organisation"}
+          >
+            <span
+              className={[
+                "inline-block size-4 rounded-full bg-white shadow transition-transform",
+                aiEnabled ? "translate-x-5" : "translate-x-0.5",
+              ].join(" ")}
+            />
+          </button>
+        </span>
+      </div>
+
+      <p className="mb-5 text-sm text-muted">
+        When enabled, your text is sent to a{" "}
+        <strong className="font-semibold text-ink">locally running Ollama instance</strong>{" "}
+        for organisation. Nothing leaves your computer. Requires Ollama to be installed and running.
+      </p>
+
+      <div className="space-y-5">
+        {/* Base URL */}
+        <div>
+          <label className="label">Ollama base URL</label>
+          <input
+            type="url"
+            value={urlDraft}
+            onChange={(e) => handleUrlChange(e.target.value)}
+            onBlur={handleUrlBlur}
+            placeholder="http://127.0.0.1:11434"
+            className="field font-mono text-sm"
+            disabled={!aiEnabled}
+          />
+          {urlError && (
+            <p className="mt-1 text-xs font-medium text-danger">{urlError}</p>
+          )}
+        </div>
+
+        {/* Model */}
+        <div>
+          <label className="label">Model</label>
+          {testResult?.models && testResult.models.length > 0 ? (
+            <select
+              value={modelDraft}
+              onChange={(e) => handleModelChange(e.target.value)}
+              className="field"
+              disabled={!aiEnabled}
+            >
+              <option value="">— select a model —</option>
+              {testResult.models.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={modelDraft}
+              onChange={(e) => handleModelChange(e.target.value)}
+              placeholder="e.g. llama3.2 (run Test connection to list installed models)"
+              className="field font-mono text-sm"
+              disabled={!aiEnabled}
+            />
+          )}
+        </div>
+
+        {/* Test connection */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleTest}
+            disabled={testing || !urlValid || !aiEnabled}
+            className="btn btn-secondary"
+          >
+            {testing ? (
+              <>
+                <Loader size={14} className="animate-spin" /> Testing…
+              </>
+            ) : (
+              "Test connection"
+            )}
+          </button>
+          {testResult && <ConnectionBadge result={testResult} model={modelDraft} />}
+        </div>
+
+        {/* Help panel on failure */}
+        {testResult && testResult.state !== "connected" && (
+          <OllamaHelpPanel />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ConnectionBadge({
+  result,
+  model,
+}: {
+  result: ConnectionTestResult;
+  model: string;
+}) {
+  if (result.state === "connected") {
+    return (
+      <span className="flex items-center gap-1.5 text-sm font-medium text-teal">
+        <CheckCircle size={15} />
+        Connected
+        {model && <span className="font-normal text-muted">· {model}</span>}
+      </span>
+    );
+  }
+  if (result.state === "model-missing") {
+    return (
+      <span className="flex items-center gap-1.5 text-sm font-medium text-rust-deep">
+        <AlertCircle size={15} />
+        Model <span className="font-mono">{model}</span> not installed
+        {result.models.length > 0 && (
+          <span className="font-normal text-muted">
+            (installed: {result.models.join(", ")})
+          </span>
+        )}
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1.5 text-sm font-medium text-danger">
+      <XCircle size={15} />
+      Not reachable
+    </span>
+  );
+}
+
+function OllamaHelpPanel() {
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://your-site.example.com";
+  return (
+    <div className="rounded-2xl border-2 border-outline bg-sunk p-4 text-sm">
+      <p className="mb-3 font-semibold text-ink">Troubleshooting</p>
+      <ol className="list-decimal space-y-3 pl-4 text-muted">
+        <li>
+          Make sure Ollama is running. You can start it with{" "}
+          <code className="rounded bg-line px-1 font-mono text-xs">ollama serve</code>{" "}
+          or by launching the Ollama app.
+        </li>
+        <li>
+          Allow this site to call Ollama by setting the{" "}
+          <code className="rounded bg-line px-1 font-mono text-xs">OLLAMA_ORIGINS</code> environment
+          variable to exactly:
+          <pre className="mt-1.5 select-all rounded bg-card px-2 py-1 font-mono text-xs text-ink">
+            {origin}
+          </pre>
+          Then <strong>fully quit Ollama</strong> from the system tray and restart it.
+          Setting <code className="rounded bg-line px-1 font-mono text-xs">OLLAMA_ORIGINS=*</code>{" "}
+          works but allows any website to access your local models — only use{" "}
+          <code className="rounded bg-line px-1 font-mono text-xs">*</code> for quick local testing,
+          never on a shared computer.
+        </li>
+        <li>
+          If your browser shows a prompt asking for permission to access local network resources,
+          accept it.
+        </li>
+      </ol>
     </div>
   );
 }

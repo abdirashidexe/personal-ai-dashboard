@@ -4,8 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { organise } from "@/lib/organise";
+import { splitInput } from "@/lib/organise/split";
 import { createCapture } from "@/db/repositories/captures";
+import { getSettings } from "@/db/repositories/settings";
+import { validateBaseUrl } from "@/lib/ai/baseUrl";
 import { Boomerang } from "@/components/retro/shapes";
+import { nanoid } from "nanoid";
+import type { PendingPayload } from "@/lib/ai/useAiOrganise";
 
 export function CaptureBox() {
   const [text, setText] = useState("");
@@ -19,24 +24,50 @@ export function CaptureBox() {
     setError(null);
 
     try {
-      const result = organise(text, new Date());
+      const settings = await getSettings();
+      const aiEnabled =
+        (settings.aiEnabled ?? false) &&
+        !!settings.ollamaModel &&
+        validateBaseUrl(settings.ollamaBaseUrl ?? "").ok;
 
-      // 1. Save raw capture to DB first
-      await createCapture({
-        id: result.captureId,
-        text,
-        linesIn: result.linesIn,
-        itemsOut: result.itemsOut,
-      });
+      if (aiEnabled) {
+        // ---- AI path ----
+        const captureId = nanoid();
+        const chunks = splitInput(text);
 
-      // 2. Store drafts in sessionStorage under the capture id
-      sessionStorage.setItem(
-        `drafts:${result.captureId}`,
-        JSON.stringify(result)
-      );
+        await createCapture({
+          id: captureId,
+          text,
+          linesIn: chunks.length,
+          itemsOut: chunks.length, // will be refined on accept
+        });
 
-      // 3. Navigate to review
-      router.push(`/review?capture=${result.captureId}`);
+        const payload: PendingPayload = {
+          mode: "ai",
+          chunks,
+          now: new Date().toISOString(),
+          captureId,
+        };
+        sessionStorage.setItem(`pending:${captureId}`, JSON.stringify(payload));
+        router.push(`/review?capture=${captureId}`);
+      } else {
+        // ---- Rules-based path (unchanged) ----
+        const result = organise(text, new Date());
+
+        await createCapture({
+          id: result.captureId,
+          text,
+          linesIn: result.linesIn,
+          itemsOut: result.itemsOut,
+        });
+
+        sessionStorage.setItem(
+          `drafts:${result.captureId}`,
+          JSON.stringify(result)
+        );
+
+        router.push(`/review?capture=${result.captureId}`);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {

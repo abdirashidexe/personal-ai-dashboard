@@ -3,8 +3,10 @@ import type { Settings } from "@/lib/schemas";
 import { DEFAULT_SETTINGS } from "@/lib/schemas";
 
 export async function getSettings(): Promise<Settings> {
-  const settings = await db.settings.get("app");
-  return settings ?? DEFAULT_SETTINGS;
+  const stored = await db.settings.get("app");
+  // Merge with defaults so any fields added after a user's first visit still
+  // get sensible values (e.g. the new AI fields on an existing install).
+  return { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
 }
 
 export async function saveSettings(patch: Partial<Omit<Settings, "id">>): Promise<Settings> {

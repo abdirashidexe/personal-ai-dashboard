@@ -102,6 +102,10 @@ export const SettingsSchema = z.object({
   dayEnd: z.string(),   // HH:mm
   defaultTaskDurationMin: z.number(),
   use12h: z.boolean(),
+  // AI organiser (optional so old exports still import)
+  aiEnabled: z.boolean().optional(),
+  ollamaBaseUrl: z.string().optional(),
+  ollamaModel: z.string().optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -111,6 +115,9 @@ export const DEFAULT_SETTINGS: Settings = {
   dayEnd: "22:00",
   defaultTaskDurationMin: 30,
   use12h: true,
+  aiEnabled: false,
+  ollamaBaseUrl: "http://127.0.0.1:11434",
+  ollamaModel: "",
 };
 
 // ---- DraftItem (held in sessionStorage before acceptance) ----
@@ -141,6 +148,10 @@ export const DraftItemSchema = z.object({
 
   // list_item
   listName: z.string().optional(),
+
+  // review-only: set by AI organiser, stripped before createItem
+  origin: z.enum(["ai", "basic"]).optional(),
+  uncertain: z.boolean().optional(),
 });
 export type DraftItem = z.infer<typeof DraftItemSchema>;
 
