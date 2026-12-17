@@ -1,4 +1,4 @@
-:HL["/personal-ai-dashboard/_next/static/chunks/0wnrn-retbkgm.css","style"]
+:HL["/personal-ai-dashboard/_next/static/chunks/3l163_4yg3dsk.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":64,"c":"$Q2"}]]
-0:{"b":"gxXF7fQ7jwVTpeuuictJ9","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
+0:{"b":"VJNqDrwu8s9YvmqL53DKx","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
