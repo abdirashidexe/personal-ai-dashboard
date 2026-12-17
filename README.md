@@ -29,7 +29,12 @@ npm run dev
 ## How it works
 
 ### Capture
-On the **Today** page, type (or paste) anything into the capture box and press **Organise my thoughts**. The raw text is saved to the database immediately, then each line or sentence is classified by a rules-based engine into one of:
+On the **Today** page, type (or paste) anything into the capture box. Two actions are available:
+
+- **Drop in Inbox** — saves the raw dump to the Inbox immediately. Nothing is sorted yet. The box clears and you're done.
+- **Organise now** — sorts the dump straight away and takes you to the Review page.
+
+Each line or sentence is classified by a rules-based engine (or optional AI) into one of:
 
 - **Task** — a one-off to-do, with optional due date, duration, condition, and dependency
 - **Event** — fixed date + start time (e.g. "Doctor tonight at 8 PM")
@@ -39,24 +44,31 @@ On the **Today** page, type (or paste) anything into the capture box and press *
 
 Items with an ambiguous time (time present but no date word) go to **Needs Review** so nothing is silently dropped. The rule engine enforces `lines in === items out`.
 
+A mode chip below the capture box always shows whether the organiser will use **Local AI** or **basic rules**, and links to Settings.
+
 ### Review
-Every item is editable before being saved. Accept individually or **Accept all**. Only accepted items are written to the database.
+Every item is editable before being saved. Accept individually or **Accept all**. Only accepted items are written to the database. Once all items are handled the dump is marked as sorted and moves to the History section in Inbox.
 
 ### Today
-- Today's events (sorted by time)
-- Suggested next action (deterministic: fits before next event → due today → high priority → shorter first)
-- Priority tasks (due today or high priority) with complete / postpone / edit / delete
+- Capture box with Drop in Inbox / Organise now
+- Today's events (sorted by time), with a collapsible Google Calendar below
+- **Do next** card — deterministic pick (fits before next event → due today → overdue → high priority → shorter first) with **Start focus**, **Done**, and **Skip** (skips persist until tomorrow)
+- Priority tasks (due today, overdue, high priority) — the "Do next" item is excluded to avoid duplication
 - Daily routines with a **Done** button
-- Conditional tasks (activate / dismiss / leave)
-- Unscheduled tasks
+- Inbox summary link when unsorted dumps or later/waiting items exist
+
+### Inbox
+Everything that isn't for today lives here:
+
+- **Unsorted dumps** — raw captures you dropped in without sorting. Each has a **Sort** button (with the mode chip) that takes you to the Review page and routes back to Inbox when done.
+- **Later** — open tasks with no due date and no condition.
+- **Waiting on a condition** — tasks blocked by an "if …" clause, with Activate and Dismiss.
+- **History** — sorted captures, collapsed by default, showing date and original text.
 
 ### Focus
 A site-wide stopwatch for timed focus sessions. The sticky header shows the active session on every page — start it by clicking **Focus**, type a title (defaults to "Focus session"), and press **Start**. From the header you can pause, resume, finish (saves to history), or cancel (discards) at any time. The browser tab title shows the running elapsed time so you can monitor it from other tabs.
 
 The **/focus** page shows all finished sessions with a large bold total. Filter by All time, Year, Month, Week (starting Sunday), or Day, and step through periods with the previous/next arrows. Sessions are grouped by day with a per-day subtotal. Each row shows the title, start–end times, and duration; hover to rename or delete a session.
-
-### Inbox
-Raw captures with their linked items, plus undated tasks.
 
 ### Settings
 Day start/end times, default task duration, 12/24h clock, JSON export, JSON import, and a **Clear all data** action (requires typing `DELETE`).

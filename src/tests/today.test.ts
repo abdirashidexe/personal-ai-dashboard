@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isOverdue, routinesDueToday, suggestNextAction } from "@/lib/today";
+import { isOverdue, routinesDueToday, suggestNextAction, suggestionReason } from "@/lib/today";
 import type { Item, RoutineCompletion } from "@/lib/schemas";
 
 const TODAY = "2024-11-20";
@@ -157,5 +157,48 @@ describe("suggestNextAction", () => {
     const open = makeTask({ id: "open" });
     const suggestion = suggestNextAction([done, open], TODAY, NOW, new Set());
     expect(suggestion?.id).toBe("open");
+  });
+});
+
+// ---- suggestionReason ----
+describe("suggestionReason", () => {
+  it("returns 'Due today' for a task due today", () => {
+    const task = makeTask({ dueDate: TODAY });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Due today");
+  });
+
+  it("includes duration when set alongside Due today", () => {
+    const task = makeTask({ dueDate: TODAY, durationMin: 30 });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Due today · 30 min");
+  });
+
+  it("returns 'Overdue' for a task with a past due date", () => {
+    const task = makeTask({ dueDate: YESTERDAY });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Overdue");
+  });
+
+  it("includes duration alongside Overdue", () => {
+    const task = makeTask({ dueDate: YESTERDAY, durationMin: 20 });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Overdue · 20 min");
+  });
+
+  it("returns 'High priority' for a high-priority task with no due date", () => {
+    const task = makeTask({ priority: "high" });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("High priority");
+  });
+
+  it("returns 'Quick win · <n> min' for a short undated task with no priority label", () => {
+    const task = makeTask({ durationMin: 10 });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Quick win · 10 min");
+  });
+
+  it("does NOT prefix 'Quick win' when Due today is already set", () => {
+    const task = makeTask({ dueDate: TODAY, durationMin: 10 });
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Due today · 10 min");
+  });
+
+  it("returns 'Next on your list' as fallback when nothing else applies", () => {
+    const task = makeTask();
+    expect(suggestionReason(task, TODAY, NOW)).toBe("Next on your list");
   });
 });

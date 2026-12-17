@@ -25,8 +25,8 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Organiser",
-  description: "Local-first personal organiser",
+  title: "aporia",
+  description: "aporia — your personal command centre",
 };
 
 export default function RootLayout({

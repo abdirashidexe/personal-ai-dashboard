@@ -8,9 +8,12 @@ import type { DraftItem, NeedsReview, OrganiseResult } from "@/lib/schemas";
  * Splits raw text, applies rules to each chunk, and returns structured result.
  * Enforces: drafts.length + needsReview.length === chunks.length.
  * Throws if the invariant is broken (should never happen, but guards against bugs).
+ *
+ * @param existingCaptureId - Optional capture ID to use instead of generating a new one.
+ *   Pass when re-sorting an existing capture so items link to the right row.
  */
-export function organise(text: string, now: Date = new Date()): OrganiseResult {
-  const captureId = nanoid();
+export function organise(text: string, now: Date = new Date(), existingCaptureId?: string): OrganiseResult {
+  const captureId = existingCaptureId ?? nanoid();
   const chunks = splitInput(text);
 
   if (chunks.length === 0) {

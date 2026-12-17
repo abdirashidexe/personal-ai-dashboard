@@ -84,6 +84,8 @@ export const RawCaptureSchema = z.object({
   createdAt: z.string(),
   linesIn: z.number(),
   itemsOut: z.number(),
+  /** ISO timestamp set once all drafts from this capture have been reviewed. */
+  sortedAt: z.string().optional(),
 });
 export type RawCapture = z.infer<typeof RawCaptureSchema>;
 
@@ -102,10 +104,14 @@ export const SettingsSchema = z.object({
   dayEnd: z.string(),   // HH:mm
   defaultTaskDurationMin: z.number(),
   use12h: z.boolean(),
+  // Display name shown in greetings (optional so old exports still import)
+  userName: z.string().optional(),
   // AI organiser (optional so old exports still import)
   aiEnabled: z.boolean().optional(),
   ollamaBaseUrl: z.string().optional(),
   ollamaModel: z.string().optional(),
+  // Site icon shown in the nav logo (optional so old exports still import)
+  siteIcon: z.string().optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -115,9 +121,11 @@ export const DEFAULT_SETTINGS: Settings = {
   dayEnd: "22:00",
   defaultTaskDurationMin: 30,
   use12h: true,
+  userName: "",
   aiEnabled: false,
   ollamaBaseUrl: "http://127.0.0.1:11434",
   ollamaModel: "",
+  siteIcon: "Compass",
 };
 
 // ---- DraftItem (held in sessionStorage before acceptance) ----
@@ -204,6 +212,63 @@ export const FocusSessionSchema = z.object({
 });
 export type FocusSession = z.infer<typeof FocusSessionSchema>;
 
+// ---- Job ----
+export const JobStatusSchema = z.enum([
+  "awaiting",
+  "interviewing",
+  "offer",
+  "accepted",
+  "rejected",
+]);
+export type JobStatus = z.infer<typeof JobStatusSchema>;
+
+export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
+  awaiting: "Awaiting response",
+  interviewing: "Interviewing",
+  offer: "Offer received",
+  accepted: "Accepted",
+  rejected: "Rejected",
+};
+
+export const JobSchema = z.object({
+  id: z.string(),
+  notes: z.string(),
+  status: JobStatusSchema,
+  appliedDate: z.string().optional(), // YYYY-MM-DD
+  link: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Job = z.infer<typeof JobSchema>;
+
+// ---- Reminder ----
+export const ReminderSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  createdAt: z.string(),
+});
+export type Reminder = z.infer<typeof ReminderSchema>;
+
+// ---- Meal ----
+export const MealTimeSchema = z.enum(["breakfast", "lunch", "dinner", "snack"]);
+export type MealTime = z.infer<typeof MealTimeSchema>;
+
+export const MEAL_TIME_LABELS: Record<MealTime, string> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+  snack: "Snacks",
+};
+
+export const MealSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  notes: z.string().optional(),
+  times: z.array(MealTimeSchema).min(1),
+  createdAt: z.string(),
+});
+export type Meal = z.infer<typeof MealSchema>;
+
 // ---- ExportBundle ----
 export const ExportBundleSchema = z.object({
   exportedAt: z.string(),
@@ -213,5 +278,8 @@ export const ExportBundleSchema = z.object({
   routineCompletions: z.array(RoutineCompletionSchema),
   settings: SettingsSchema.optional(),
   focusSessions: z.array(FocusSessionSchema).default([]),
+  jobs: z.array(JobSchema).default([]),
+  reminders: z.array(ReminderSchema).default([]),
+  meals: z.array(MealSchema).default([]),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;

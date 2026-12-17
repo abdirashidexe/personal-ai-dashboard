@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { Download, Upload, Trash2, Cpu, CheckCircle, XCircle, AlertCircle, Loader } from "lucide-react";
+import { SITE_ICONS, SITE_ICON_NAMES, DEFAULT_SITE_ICON } from "@/lib/siteIcons";
 import { useSettings } from "@/db/hooks";
 import { saveSettings } from "@/db/repositories/settings";
 import { exportAll, importAll, clearAll } from "@/db/repositories/backup";
@@ -79,6 +80,19 @@ export default function SettingsPage() {
         <h2 className="mb-5 font-display text-2xl font-bold text-ink">Preferences</h2>
 
         <div className="space-y-5">
+          {/* Your name */}
+          <div>
+            <label className="label">Your name</label>
+            <input
+              type="text"
+              placeholder="e.g. Alex"
+              value={settings.userName ?? ""}
+              onChange={(e) => handleChange({ userName: e.target.value })}
+              className="field"
+            />
+            <p className="mt-1 text-xs text-muted">Used in the greeting on the Today page.</p>
+          </div>
+
           {/* Day start / end */}
           <div className="flex gap-4">
             <div className="flex-1">
@@ -116,6 +130,36 @@ export default function SettingsPage() {
               }
               className="field"
             />
+          </div>
+
+          {/* Site icon */}
+          <div>
+            <label className="label mb-2">Site icon</label>
+            <p className="mb-3 text-xs text-muted">The icon shown in the top-left logo.</p>
+            <div className="grid grid-cols-6 gap-2">
+              {SITE_ICON_NAMES.map((name) => {
+                const Icon = SITE_ICONS[name];
+                const active = (settings.siteIcon ?? DEFAULT_SITE_ICON) === name;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => handleChange({ siteIcon: name })}
+                    aria-pressed={active}
+                    title={name}
+                    className={[
+                      "flex flex-col items-center gap-1.5 rounded-xl border-2 py-2.5 px-1 text-[0.58rem] font-semibold uppercase tracking-wider transition-colors",
+                      active
+                        ? "border-outline bg-ink text-paper shadow-[2px_2px_0_0_var(--teal)]"
+                        : "border-transparent bg-sunk text-muted hover:bg-mustard/25 hover:text-ink",
+                    ].join(" ")}
+                  >
+                    <Icon size={18} />
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* 12/24h clock */}

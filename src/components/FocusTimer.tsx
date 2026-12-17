@@ -231,7 +231,7 @@ export function FocusTimer() {
       </button>
 
       {open && (
-        <div className="card pop-mustard absolute left-1/2 top-full z-50 mt-3 w-72 -translate-x-1/2 p-4">
+        <div className="card pop-mustard absolute right-0 top-full z-50 mt-3 w-72 p-4">
           <p className="eyebrow mb-2">
             New focus session
           </p>

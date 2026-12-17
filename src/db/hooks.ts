@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import { DEFAULT_SETTINGS } from "@/lib/schemas";
-import type { Item, Settings, RawCapture, RoutineCompletion, FocusSession } from "@/lib/schemas";
+import type { Item, Settings, RawCapture, RoutineCompletion, FocusSession, Job, Reminder, Meal } from "@/lib/schemas";
 
 export function useAllItems(): Item[] {
   return useLiveQuery(() => db.items.toArray(), [], []) as Item[];
@@ -28,6 +28,32 @@ export function useItemsByCapture(captureId: string): Item[] {
 export function useAllCaptures(): RawCapture[] {
   return useLiveQuery(
     () => db.rawCaptures.orderBy("createdAt").reverse().toArray(),
+    [],
+    []
+  ) as RawCapture[];
+}
+
+/** Captures that have NOT been sorted yet, newest first. */
+export function useUnsortedCaptures(): RawCapture[] {
+  return useLiveQuery(
+    () =>
+      db.rawCaptures
+        .filter((c) => !c.sortedAt)
+        .reverse()
+        .sortBy("createdAt"),
+    [],
+    []
+  ) as RawCapture[];
+}
+
+/** Captures that have been sorted, newest first. */
+export function useSortedCaptures(): RawCapture[] {
+  return useLiveQuery(
+    () =>
+      db.rawCaptures
+        .filter((c) => !!c.sortedAt)
+        .reverse()
+        .sortBy("createdAt"),
     [],
     []
   ) as RawCapture[];
@@ -81,4 +107,31 @@ export function useFinishedFocusSessions(): FocusSession[] {
     [],
     []
   ) as FocusSession[];
+}
+
+/** Returns all jobs, newest first. */
+export function useJobs(): Job[] {
+  return useLiveQuery(
+    () => db.jobs.orderBy("createdAt").reverse().toArray(),
+    [],
+    []
+  ) as Job[];
+}
+
+/** Returns all reminders, oldest first (insertion order). */
+export function useReminders(): Reminder[] {
+  return useLiveQuery(
+    () => db.reminders.orderBy("createdAt").toArray(),
+    [],
+    []
+  ) as Reminder[];
+}
+
+/** Returns all meals, oldest first (insertion order). */
+export function useMeals(): Meal[] {
+  return useLiveQuery(
+    () => db.meals.orderBy("createdAt").toArray(),
+    [],
+    []
+  ) as Meal[];
 }

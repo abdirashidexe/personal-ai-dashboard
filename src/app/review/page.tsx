@@ -10,7 +10,9 @@ import { NeedsReviewCard } from "@/components/review/NeedsReviewCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Section } from "@/components/Section";
 import { EmptyState } from "@/components/EmptyState";
-import { createItem } from "@/db/repositories/items";
+import { OrganiserModeChip } from "@/components/OrganiserModeChip";
+import { createItem, getItemsByCapture } from "@/db/repositories/items";
+import { markCaptureSorted } from "@/db/repositories/captures";
 import { useAiOrganise } from "@/lib/ai/useAiOrganise";
 import { OllamaHelpInline } from "@/components/review/OllamaHelpInline";
 
@@ -19,6 +21,10 @@ type ReviewData = { result: OrganiseResult; drafts: DraftItem[] } | null;
 export default function ReviewPage() {
   const searchParams = useSearchParams();
   const captureId = searchParams.get("capture");
+  const from = searchParams.get("from"); // "inbox" | "home" | null
+
+  const backHref = from === "inbox" ? "/inbox" : "/";
+  const backLabel = from === "inbox" ? "Back to Inbox" : "Back to Today";
 
   const [reviewData, setReviewData] = useState<ReviewData>(null);
   const [discarded, setDiscarded] = useState<Set<string>>(new Set());
@@ -31,6 +37,17 @@ export default function ReviewPage() {
   const isRunning = ai.status === "running";
   const isWarmingUp = isRunning && ai.processed === 0;
 
+  // Filter out drafts whose sourceText was already saved to this capture
+  // (guards against double-saves when re-sorting).
+  const [alreadySavedSources, setAlreadySavedSources] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!captureId) return;
+    getItemsByCapture(captureId).then((existing) => {
+      setAlreadySavedSources(new Set(existing.map((i) => i.sourceText)));
+    });
+  }, [captureId]);
+
   // Poll sessionStorage for updates while AI is running (or for instant load on basic path)
   useEffect(() => {
     if (!captureId) return;
@@ -42,11 +59,9 @@ export default function ReviewPage() {
         const parsed: OrganiseResult = JSON.parse(raw);
         startTransition(() => {
           setReviewData((prev) => {
-            // Merge new drafts in — accept/discard state stays intact.
             if (!prev) {
               return { result: parsed, drafts: parsed.drafts };
             }
-            // Preserve any edits the user has already made.
             const editedById = new Map(prev.drafts.map((d) => [d.id, d]));
             const merged = parsed.drafts.map(
               (d) => editedById.get(d.id) ?? d
@@ -62,13 +77,30 @@ export default function ReviewPage() {
     loadFromStorage();
 
     if (!isRunning) return;
-    // Poll while AI is running to pick up each batch as it arrives.
     const interval = setInterval(loadFromStorage, 400);
     return () => clearInterval(interval);
   }, [captureId, isRunning, ai.processed]);
 
   const result = reviewData?.result ?? null;
-  const drafts = reviewData?.drafts ?? [];
+
+  // Exclude already-saved drafts from the visible list
+  const drafts = (reviewData?.drafts ?? []).filter(
+    (d) => !alreadySavedSources.has(d.sourceText)
+  );
+
+  const pending = drafts.filter(
+    (d) => !accepted.has(d.id) && !discarded.has(d.id)
+  );
+  const totalReviewable = drafts.length + (result?.needsReview.length ?? 0);
+
+  // Mark capture sorted once all pending items are handled (and AI is done).
+  // Must be called unconditionally before any early returns.
+  const allHandled = !isRunning && pending.length === 0 && drafts.length > 0;
+  useEffect(() => {
+    if (allHandled && captureId) {
+      markCaptureSorted(captureId);
+    }
+  }, [allHandled, captureId]);
 
   function setDrafts(updater: (prev: DraftItem[]) => DraftItem[]) {
     setReviewData((prev) =>
@@ -97,8 +129,8 @@ export default function ReviewPage() {
   if (done) {
     return (
       <EmptyState message="Done! Items saved.">
-        <Link href="/" className="btn btn-primary mt-5">
-          Back to Today
+        <Link href={backHref} className="btn btn-primary mt-5">
+          {backLabel}
         </Link>
       </EmptyState>
     );
@@ -111,6 +143,7 @@ export default function ReviewPage() {
         await acceptDraft(draft);
       }
     }
+    if (captureId) await markCaptureSorted(captureId);
     setSaving(false);
     setDone(true);
   }
@@ -135,25 +168,6 @@ export default function ReviewPage() {
     setDrafts((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
   }
 
-  const pending = drafts.filter(
-    (d) => !accepted.has(d.id) && !discarded.has(d.id)
-  );
-  const totalReviewable = drafts.length + (result?.needsReview.length ?? 0);
-
-  // ---- Derive origin label for subtitle ----
-  const aiCount = drafts.filter((d) => d.origin === "ai").length;
-  const basicCount = drafts.filter((d) => d.origin !== "ai").length;
-  let organiserLabel = "Basic organisation (no AI)";
-  if (aiCount > 0 && basicCount === 0) {
-    organiserLabel = "AI organisation";
-  } else if (aiCount > 0 && basicCount > 0) {
-    organiserLabel = "AI + Basic organisation";
-  }
-  // While still running, don't show a label yet.
-  const showLabel = !isRunning || ai.processed > 0;
-
-  const linesIn = result?.linesIn ?? (isRunning ? ai.total : 0);
-
   return (
     <div>
       <PageHeader
@@ -161,24 +175,15 @@ export default function ReviewPage() {
         eyebrow="Fresh off the press"
         leading={
           <Link
-            href="/"
-            title="Back to Today"
+            href={backHref}
+            title={backLabel}
             className="mt-7 grid size-9 shrink-0 place-items-center rounded-full border-2 border-outline bg-card text-ink shadow-[2px_2px_0_0_var(--mustard)] transition-colors hover:bg-mustard hover:text-on-mustard"
           >
             <ChevronLeft size={18} />
           </Link>
         }
         subtitle={
-          <>
-            {linesIn} line{linesIn !== 1 ? "s" : ""} in &rarr;{" "}
-            {totalReviewable} item{totalReviewable !== 1 ? "s" : ""} out
-            {showLabel && (
-              <>
-                {" · "}
-                <span className="font-medium text-ink">{organiserLabel}</span>
-              </>
-            )}
-          </>
+          <OrganiserModeChip />
         }
       />
 
@@ -311,14 +316,21 @@ export default function ReviewPage() {
         </div>
       )}
 
+      {!isRunning && totalReviewable === 0 && !done && (
+        <EmptyState message="Nothing to review.">
+          <Link href={backHref} className="btn btn-secondary mt-5">
+            {backLabel}
+          </Link>
+        </EmptyState>
+      )}
+
       {!isRunning && pending.length === 0 && drafts.length > 0 && !done && (
         <div className="py-4 text-center">
-          <Link href="/" className="btn btn-primary">
-            Back to Today
+          <Link href={backHref} className="btn btn-primary">
+            {backLabel}
           </Link>
         </div>
       )}
     </div>
   );
 }
-

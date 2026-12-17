@@ -1,32 +1,87 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Check, RefreshCw, Zap } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { Check, Zap, X, Play } from "lucide-react";
 import { CaptureBox } from "@/components/CaptureBox";
 import { ItemRow } from "@/components/ItemRow";
 import { Section } from "@/components/Section";
 import { ItemEditor } from "@/components/ItemEditor";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
-import { useOpenItems, useSettings, useCompletionsForDate } from "@/db/hooks";
+import { GoogleCalendarEmbed } from "@/components/GoogleCalendarEmbed";
+import {
+  useOpenItems,
+  useSettings,
+  useCompletionsForDate,
+  useUnsortedCaptures,
+  useAllItems,
+  useActiveFocusSession,
+} from "@/db/hooks";
 import { routinesDueToday, suggestNextAction, suggestionReason } from "@/lib/today";
-import { todayStr, greeting, formatTime } from "@/lib/time";
+import { todayStr, formatTime } from "@/lib/time";
+import { useGreeting } from "@/lib/greetings";
 import { markRoutineDone } from "@/db/repositories/routines";
-import { updateItem } from "@/db/repositories/items";
+import { updateItem, markDone } from "@/db/repositories/items";
+import { startSession } from "@/db/repositories/focus";
 import type { Item, DraftItem } from "@/lib/schemas";
+import Link from "next/link";
+
+/** Persist skipped suggestion IDs in localStorage, keyed by date. */
+function useSkippedSuggestions(today: string): [Set<string>, (id: string) => void] {
+  const storageKey = `skipped-suggestions:${today}`;
+
+  const [skipped, setSkipped] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  function skip(id: string) {
+    setSkipped((prev) => {
+      const next = new Set(prev).add(id);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify([...next]));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+  }
+
+  // Clear skips from previous days
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith("skipped-suggestions:") && key !== storageKey) {
+        localStorage.removeItem(key);
+      }
+    }
+  }, [storageKey]);
+
+  return [skipped, skip];
+}
 
 export default function TodayPage() {
   const today = todayStr();
   const items = useOpenItems();
+  const allItems = useAllItems();
   const settings = useSettings();
   const completions = useCompletionsForDate(today);
+  const unsortedCaptures = useUnsortedCaptures();
+  const activeSession = useActiveFocusSession();
 
-  const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(new Set());
   const [acceptedSuggestion, setAcceptedSuggestion] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [editDraft, setEditDraft] = useState<DraftItem | null>(null);
+  const [startFocusError, setStartFocusError] = useState<string | null>(null);
 
   const now = new Date();
+  const greeting = useGreeting(settings.userName ?? "");
 
   // ---- Categorise items ----
   const todayEvents = useMemo(
@@ -48,6 +103,18 @@ export default function TodayPage() {
     [items, today]
   );
 
+  const overdueTasks = useMemo(
+    () =>
+      items.filter(
+        (i) =>
+          i.type === "task" &&
+          i.dueDate &&
+          i.dueDate < today &&
+          !i.condition
+      ),
+    [items, today]
+  );
+
   const highPriorityTasks = useMemo(
     () =>
       items.filter(
@@ -60,45 +127,19 @@ export default function TodayPage() {
     [items, today]
   );
 
-  const priorityItems = useMemo(
-    () => [...dueTodayTasks, ...highPriorityTasks],
-    [dueTodayTasks, highPriorityTasks]
-  );
-
   const routinesItems = useMemo(
     () => routinesDueToday(items, completions, today),
     [items, completions, today]
   );
 
-  const conditionalItems = useMemo(
-    () =>
-      items.filter(
-        (i) =>
-          i.type === "task" &&
-          i.condition &&
-          (i.condition.status === "unresolved" || i.condition.status === "active")
-      ),
-    [items]
-  );
+  // ---- Do next ----
+  const [skipped, skip] = useSkippedSuggestions(today);
 
-  const unscheduledTasks = useMemo(
-    () =>
-      items.filter(
-        (i) =>
-          i.type === "task" &&
-          !i.dueDate &&
-          !i.condition &&
-          i.priority !== "high"
-      ),
-    [items]
-  );
-
-  // ---- Suggested next action ----
   const skippedIds = useMemo(() => {
-    const ids = new Set(dismissedSuggestions);
+    const ids = new Set(skipped);
     if (acceptedSuggestion) ids.add(acceptedSuggestion);
     return ids;
-  }, [dismissedSuggestions, acceptedSuggestion]);
+  }, [skipped, acceptedSuggestion]);
 
   const suggestion = useMemo(
     () => suggestNextAction(items, today, now, skippedIds),
@@ -107,6 +148,40 @@ export default function TodayPage() {
   );
 
   const reason = suggestion ? suggestionReason(suggestion, today, now) : "";
+
+  // Priority items — exclude whatever is showing in "Do next"
+  const priorityItems = useMemo(() => {
+    const suggestionId = suggestion?.id;
+    return [...dueTodayTasks, ...overdueTasks, ...highPriorityTasks].filter(
+      (i) => i.id !== suggestionId
+    );
+  }, [dueTodayTasks, overdueTasks, highPriorityTasks, suggestion]);
+
+  // ---- Inbox summary ----
+  const laterCount = useMemo(
+    () =>
+      allItems.filter(
+        (i) =>
+          i.type === "task" &&
+          i.status === "open" &&
+          !i.dueDate &&
+          !i.condition
+      ).length,
+    [allItems]
+  );
+  const conditionCount = useMemo(
+    () =>
+      allItems.filter(
+        (i) =>
+          i.type === "task" &&
+          i.status === "open" &&
+          i.condition &&
+          (i.condition.status === "unresolved" || i.condition.status === "active")
+      ).length,
+    [allItems]
+  );
+  const inboxCount = laterCount + conditionCount;
+  const unsortedCount = unsortedCaptures.length;
 
   // ---- Edit modal ----
   function openEdit(item: Item) {
@@ -155,11 +230,26 @@ export default function TodayPage() {
     setEditDraft(null);
   }
 
+  async function handleStartFocus(title: string) {
+    setStartFocusError(null);
+    try {
+      await startSession(title);
+    } catch (e) {
+      setStartFocusError(e instanceof Error ? e.message : "Could not start focus session");
+    }
+  }
+
+  const hasAnything =
+    todayEvents.length > 0 ||
+    priorityItems.length > 0 ||
+    routinesItems.length > 0 ||
+    suggestion !== null;
+
   return (
     <div>
       <PageHeader
         bouncy
-        title={greeting()}
+        title={greeting ?? "\u00a0"}
         eyebrow={new Date().toLocaleDateString("en-US", {
           weekday: "long",
           month: "long",
@@ -170,26 +260,37 @@ export default function TodayPage() {
       {/* Capture */}
       <CaptureBox />
 
-      {/* Events today */}
-      {todayEvents.length > 0 && (
-        <Section title="Today's events" tone="teal">
-          {todayEvents.map((item) => (
-            <div key={item.id} className="flex items-center gap-4 py-3">
-              <span className="w-16 flex-shrink-0 text-right font-mono text-xs font-bold text-teal">
-                {item.startTime ? formatTime(item.startTime, settings.use12h) : "—"}
-              </span>
-              <span className="text-[0.95rem] text-ink">{item.title}</span>
-              {item.endTime && (
-                <span className="font-mono text-xs text-muted">
-                  → {formatTime(item.endTime, settings.use12h)}
+      {/* Events today + calendar */}
+      <Section title="Today's events" tone="teal" bare>
+        {todayEvents.length > 0 && (
+          <div className="mb-4">
+            {todayEvents.map((item) => (
+              <div key={item.id} className="flex items-center gap-4 py-3">
+                <span className="w-16 flex-shrink-0 text-right font-mono text-xs font-bold text-teal">
+                  {item.startTime ? formatTime(item.startTime, settings.use12h) : "—"}
                 </span>
-              )}
-            </div>
-          ))}
-        </Section>
-      )}
+                <span className="text-[0.95rem] text-ink">{item.title}</span>
+                {item.endTime && (
+                  <span className="font-mono text-xs text-muted">
+                    → {formatTime(item.endTime, settings.use12h)}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <details className="group">
+          <summary className="eyebrow flex cursor-pointer select-none items-center gap-2 py-1 transition-colors hover:text-ink">
+            <span className="transition-transform group-open:rotate-90 inline-block">▶</span>
+            Calendar
+          </summary>
+          <div className="mt-3">
+            <GoogleCalendarEmbed />
+          </div>
+        </details>
+      </Section>
 
-      {/* Suggested next action */}
+      {/* Do next */}
       {suggestion && (
         <div className="card card-tint pop-rust relative mb-12 p-5 sm:p-6">
           <div className="flex items-start gap-4">
@@ -197,35 +298,43 @@ export default function TodayPage() {
               <Zap size={18} strokeWidth={2.5} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="eyebrow mb-1">Suggested next action</p>
+              <p className="eyebrow mb-1">Do next</p>
               <p className="font-display text-xl font-bold leading-snug text-ink">{suggestion.title}</p>
-              <p className="mt-1 text-sm text-muted">{reason}</p>
+              {reason && <p className="mt-1 text-sm text-muted">{reason}</p>}
             </div>
           </div>
+          {startFocusError && (
+            <p className="mt-3 text-sm text-danger sm:pl-15">{startFocusError}</p>
+          )}
           <div className="mt-5 flex flex-wrap gap-2 sm:pl-15">
             <button
-              onClick={() => setAcceptedSuggestion(suggestion.id)}
+              onClick={() => handleStartFocus(suggestion.title)}
+              disabled={!!activeSession}
               className="btn btn-primary btn-sm"
+              title={activeSession ? "A focus session is already running" : "Start a timed focus session for this item"}
             >
-              <Check size={12} strokeWidth={3} /> Accept
+              <Play size={12} strokeWidth={2.5} /> Start focus
             </button>
             <button
-              onClick={() => setDismissedSuggestions((p) => new Set(p).add(suggestion.id))}
-              className="btn btn-ghost btn-sm"
+              onClick={async () => {
+                await markDone(suggestion.id);
+                setAcceptedSuggestion(suggestion.id);
+              }}
+              className="btn btn-secondary btn-sm"
             >
-              Dismiss
+              <Check size={12} strokeWidth={3} /> Done
             </button>
             <button
-              onClick={() => setDismissedSuggestions((p) => new Set(p).add(suggestion.id))}
+              onClick={() => skip(suggestion.id)}
               className="btn btn-ghost btn-sm"
             >
-              <RefreshCw size={11} /> Pick another
+              <X size={12} /> Skip
             </button>
           </div>
         </div>
       )}
 
-      {/* Priority tasks */}
+      {/* Priority tasks (due today, overdue, high priority) */}
       {priorityItems.length > 0 && (
         <Section title="Priorities" tone="rust">
           {priorityItems.map((item) => (
@@ -261,59 +370,25 @@ export default function TodayPage() {
         </Section>
       )}
 
-      {/* Conditional items */}
-      {conditionalItems.length > 0 && (
-        <Section title="Conditional" tone="mustard">
-          {conditionalItems.map((item) => (
-            <div key={item.id} className="flex items-start justify-between gap-3 py-3.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-[0.95rem] text-ink">{item.title}</p>
-                {item.condition && (
-                  <p className="mt-0.5 text-xs font-medium italic text-rust-deep">if {item.condition.text}</p>
-                )}
-              </div>
-              <div className="flex flex-shrink-0 gap-1">
-                <button
-                  onClick={() =>
-                    updateItem(item.id, {
-                      condition: { ...item.condition!, status: "active" },
-                    })
-                  }
-                  className="btn btn-primary btn-sm"
-                >
-                  Activate
-                </button>
-                <button
-                  onClick={() =>
-                    updateItem(item.id, {
-                      condition: { ...item.condition!, status: "dismissed" },
-                    })
-                  }
-                  className="btn btn-ghost btn-sm"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          ))}
-        </Section>
+      {/* Inbox summary link */}
+      {(unsortedCount > 0 || inboxCount > 0) && (
+        <Link
+          href="/inbox"
+          className="mb-12 flex items-center justify-between rounded-2xl border-2 border-dashed border-line px-5 py-4 text-sm text-muted transition-colors hover:border-outline hover:text-ink"
+        >
+          <span className="font-semibold">Inbox</span>
+          <span>
+            {[
+              unsortedCount > 0 && `${unsortedCount} unsorted dump${unsortedCount !== 1 ? "s" : ""}`,
+              inboxCount > 0 && `${inboxCount} later`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </Link>
       )}
 
-      {/* Unscheduled tasks */}
-      {unscheduledTasks.length > 0 && (
-        <Section title="Unscheduled" tone="tan">
-          {unscheduledTasks.map((item) => (
-            <ItemRow
-              key={item.id}
-              item={item}
-              use12h={settings.use12h}
-              onEdit={openEdit}
-            />
-          ))}
-        </Section>
-      )}
-
-      {items.length === 0 && (
+      {!hasAnything && items.length === 0 && (
         <EmptyState message="Your day is clear. Add something above." />
       )}
 

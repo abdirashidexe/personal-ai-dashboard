@@ -108,13 +108,35 @@ export function suggestNextAction(
 }
 
 /**
- * Returns one line of reasoning for why this item was suggested.
+ * Returns a specific joined reason string for why this item was suggested.
+ * Example: "Due today · 20 min"
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function suggestionReason(item: Item, today: string, _now?: Date): string {
-  if (item.dueDate === today) return "Due today";
-  if (item.priority === "high") return "High priority";
-  if (item.durationMin && item.durationMin <= 15) return "Quick win — fits in 15 minutes";
-  if (item.durationMin) return `Short task — ${item.durationMin} minutes`;
-  return "Next up";
+export function suggestionReason(item: Item, today: string, now: Date = new Date()): string {
+  // Suppress the unused-param warning; now is kept in the signature for future
+  // use (e.g. "fits before next event at 3 PM") without breaking callers.
+  void now;
+
+  const parts: string[] = [];
+
+  if (item.dueDate && item.dueDate < today) {
+    parts.push("Overdue");
+  } else if (item.dueDate === today) {
+    parts.push("Due today");
+  } else if (item.priority === "high") {
+    parts.push("High priority");
+  } else if (item.durationMin && item.durationMin <= 15) {
+    // Only label as "Quick win" when there's no stronger date/priority label.
+    parts.push("Quick win");
+  }
+
+  if (item.durationMin) {
+    parts.push(`${item.durationMin} min`);
+  }
+
+  // Fallback: avoid showing nothing
+  if (parts.length === 0) {
+    parts.push("Next on your list");
+  }
+
+  return parts.join(" · ");
 }

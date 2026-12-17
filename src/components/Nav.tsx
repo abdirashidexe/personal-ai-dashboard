@@ -4,17 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FocusTimer } from "@/components/FocusTimer";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Starburst } from "@/components/retro/shapes";
+import { useSettings } from "@/db/hooks";
+import { SITE_ICONS, DEFAULT_SITE_ICON } from "@/lib/siteIcons";
 
 const links = [
   { href: "/", label: "Today" },
   { href: "/inbox", label: "Inbox" },
+  { href: "/jobs", label: "Jobs" },
+  { href: "/reminders", label: "Reminders" },
+  { href: "/meals", label: "Meals" },
   { href: "/focus", label: "Focus" },
   { href: "/settings", label: "Settings" },
 ];
 
 export function Nav() {
   const path = usePathname();
+  const settings = useSettings();
+  const SiteIcon = SITE_ICONS[settings.siteIcon ?? DEFAULT_SITE_ICON] ?? SITE_ICONS[DEFAULT_SITE_ICON];
 
   return (
     <header className="sticky top-0 z-20">
@@ -23,21 +29,16 @@ export function Nav() {
           <div className="flex h-16 items-center justify-between gap-3">
             <Link href="/" className="group flex shrink-0 items-center gap-2 text-ink">
               <span className="relative grid size-9 place-items-center rounded-full border-2 border-outline bg-mustard shadow-[2px_2px_0_0_var(--rust)]">
-                <Starburst
-                  size={22}
-                  rays={8}
+                <SiteIcon
+                  size={20}
+                  aria-hidden="true"
                   className="text-on-mustard group-hover:animate-jiggle"
                 />
               </span>
               <span className="sr-only font-display text-2xl font-black italic tracking-tight sm:not-sr-only">
-                Organiser
+                aporia
               </span>
             </Link>
-
-            {/* Live stopwatch — always visible in the middle */}
-            <div className="flex min-w-0 flex-1 justify-center">
-              <FocusTimer />
-            </div>
 
             <ThemeToggle />
           </div>
@@ -61,6 +62,11 @@ export function Nav() {
                 </Link>
               );
             })}
+
+            {/* Focus timer — lives in the nav row like a pinned action item */}
+            <div className="ml-auto pl-1">
+              <FocusTimer />
+            </div>
           </nav>
         </div>
       </div>
