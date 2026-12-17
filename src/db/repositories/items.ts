@@ -47,8 +47,21 @@ export async function deleteItem(id: string): Promise<void> {
   await db.items.delete(id);
 }
 
+export async function setItemStatus(
+  id: string,
+  status: "open" | "in_progress" | "done"
+): Promise<void> {
+  const patch: Partial<import("@/lib/schemas").Item> = { status };
+  if (status === "done") {
+    patch.completedAt = new Date().toISOString();
+  } else {
+    patch.completedAt = undefined;
+  }
+  await updateItem(id, patch);
+}
+
 export async function markDone(id: string): Promise<void> {
-  await updateItem(id, { status: "done" });
+  await setItemStatus(id, "done");
 }
 
 export async function postponeItem(

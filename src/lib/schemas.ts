@@ -48,12 +48,14 @@ export const ItemSchema = z.object({
   id: z.string(),
   type: ItemTypeSchema,
   title: z.string(),
-  status: z.enum(["open", "done"]),
+  status: z.enum(["open", "in_progress", "done"]),
   category: CategorySchema.optional(),
   captureId: z.string().optional(),
   sourceText: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** ISO timestamp set when status is moved to "done". Cleared when re-opened. */
+  completedAt: z.string().optional(),
   datePhrase: z.string().optional(),
   priority: z.enum(["high", "normal"]).optional(),
 
@@ -98,6 +100,9 @@ export const RoutineCompletionSchema = z.object({
 export type RoutineCompletion = z.infer<typeof RoutineCompletionSchema>;
 
 // ---- Settings ----
+// IMPORTANT: keep as z.object (not .strict()) so that old exports and old
+// IndexedDB rows that carry removed fields are silently stripped rather than
+// rejected.
 export const SettingsSchema = z.object({
   id: z.literal("app"),
   dayStart: z.string(), // HH:mm
@@ -106,10 +111,6 @@ export const SettingsSchema = z.object({
   use12h: z.boolean(),
   // Display name shown in greetings (optional so old exports still import)
   userName: z.string().optional(),
-  // AI organiser (optional so old exports still import)
-  aiEnabled: z.boolean().optional(),
-  ollamaBaseUrl: z.string().optional(),
-  ollamaModel: z.string().optional(),
   // Site icon shown in the nav logo (optional so old exports still import)
   siteIcon: z.string().optional(),
 });
@@ -122,11 +123,19 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultTaskDurationMin: 30,
   use12h: true,
   userName: "",
-  aiEnabled: false,
-  ollamaBaseUrl: "http://127.0.0.1:11434",
-  ollamaModel: "",
   siteIcon: "Compass",
 };
+
+/**
+ * Parse and strip a raw settings object (from IndexedDB or an imported bundle).
+ * Unknown keys (legacy removed fields) are silently dropped by Zod's default
+ * strip mode. Missing required fields fall back to DEFAULT_SETTINGS.
+ *
+ * Do NOT make SettingsSchema .strict() — that would break old exports.
+ */
+export function parseSettings(raw: unknown): Settings {
+  return SettingsSchema.parse({ ...DEFAULT_SETTINGS, ...(raw as object ?? {}) });
+}
 
 // ---- DraftItem (held in sessionStorage before acceptance) ----
 export const DraftItemSchema = z.object({
@@ -156,10 +165,6 @@ export const DraftItemSchema = z.object({
 
   // list_item
   listName: z.string().optional(),
-
-  // review-only: set by AI organiser, stripped before createItem
-  origin: z.enum(["ai", "basic"]).optional(),
-  uncertain: z.boolean().optional(),
 });
 export type DraftItem = z.infer<typeof DraftItemSchema>;
 
@@ -269,6 +274,16 @@ export const MealSchema = z.object({
 });
 export type Meal = z.infer<typeof MealSchema>;
 
+// ---- Resource ----
+export const ResourceSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  link: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Resource = z.infer<typeof ResourceSchema>;
+
 // ---- ExportBundle ----
 export const ExportBundleSchema = z.object({
   exportedAt: z.string(),
@@ -281,5 +296,6 @@ export const ExportBundleSchema = z.object({
   jobs: z.array(JobSchema).default([]),
   reminders: z.array(ReminderSchema).default([]),
   meals: z.array(MealSchema).default([]),
+  resources: z.array(ResourceSchema).default([]),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;

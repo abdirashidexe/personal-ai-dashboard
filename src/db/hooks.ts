@@ -2,8 +2,8 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
-import { DEFAULT_SETTINGS } from "@/lib/schemas";
-import type { Item, Settings, RawCapture, RoutineCompletion, FocusSession, Job, Reminder, Meal } from "@/lib/schemas";
+import { DEFAULT_SETTINGS, parseSettings } from "@/lib/schemas";
+import type { Item, Settings, RawCapture, RoutineCompletion, FocusSession, Job, Reminder, Meal, Resource } from "@/lib/schemas";
 
 export function useAllItems(): Item[] {
   return useLiveQuery(() => db.items.toArray(), [], []) as Item[];
@@ -11,8 +11,25 @@ export function useAllItems(): Item[] {
 
 export function useOpenItems(): Item[] {
   return useLiveQuery(
-    () => db.items.where("status").equals("open").toArray(),
+    () => db.items.where("status").anyOf(["open", "in_progress"]).toArray(),
     [],
+    []
+  ) as Item[];
+}
+
+/** Returns items whose completedAt falls on the given YYYY-MM-DD local date. */
+export function useItemsCompletedOn(date: string): Item[] {
+  return useLiveQuery(
+    () =>
+      db.items
+        .where("status")
+        .equals("done")
+        .filter((item) => {
+          if (!item.completedAt) return false;
+          return new Date(item.completedAt).toLocaleDateString("en-CA") === date;
+        })
+        .toArray(),
+    [date],
     []
   ) as Item[];
 }
@@ -62,10 +79,7 @@ export function useSortedCaptures(): RawCapture[] {
 export function useSettings(): Settings {
   return (
     useLiveQuery(
-      () =>
-        db.settings
-          .get("app")
-          .then((s) => ({ ...DEFAULT_SETTINGS, ...(s ?? {}) })),
+      () => db.settings.get("app").then((s) => parseSettings(s ?? {})),
       [],
       DEFAULT_SETTINGS
     ) ?? DEFAULT_SETTINGS
@@ -134,4 +148,13 @@ export function useMeals(): Meal[] {
     [],
     []
   ) as Meal[];
+}
+
+/** Returns all resources, newest first. */
+export function useResources(): Resource[] {
+  return useLiveQuery(
+    () => db.resources.orderBy("createdAt").reverse().toArray(),
+    [],
+    []
+  ) as Resource[];
 }

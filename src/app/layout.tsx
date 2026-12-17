@@ -46,22 +46,12 @@ export default function RootLayout({
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src={`${BASE_PATH}/theme-init.js`} />
         {/*
-          Restrictive CSP: allow fetch only to self and loopback Ollama origins.
+          Restrictive CSP: the app makes no network calls of its own.
           No default-src or script-src: static export requires inline scripts.
         */}
         <meta
           httpEquiv="Content-Security-Policy"
-          content={[
-            "connect-src 'self'",
-            "http://127.0.0.1:*",
-            "http://localhost:*",
-            "http://[::1]:*",
-            "https://127.0.0.1:*",
-            "https://localhost:*",
-            "https://[::1]:*",
-            "; object-src 'none'",
-            "; base-uri 'self'",
-          ].join(" ")}
+          content="connect-src 'self'; object-src 'none'; base-uri 'self'"
         />
       </head>
       <body className="min-h-full">

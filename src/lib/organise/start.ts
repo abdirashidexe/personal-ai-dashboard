@@ -14,11 +14,8 @@
 
 import { organise } from "@/lib/organise";
 import { splitInput } from "@/lib/organise/split";
-import { organiserMode } from "@/lib/organise/mode";
 import { createCapture } from "@/db/repositories/captures";
-import { getSettings } from "@/db/repositories/settings";
 import { nanoid } from "nanoid";
-import type { PendingPayload } from "@/lib/ai/useAiOrganise";
 
 export interface StartOrganiseOptions {
   /**
@@ -34,13 +31,8 @@ export interface StartOrganiseOptions {
 
 export async function startOrganise(opts: StartOrganiseOptions): Promise<string> {
   const { text, from } = opts;
-  const settings = await getSettings();
-  const mode = organiserMode(settings);
 
-  const captureId = opts.createNew
-    ? (opts.captureId ?? nanoid())
-    : (opts.captureId ?? nanoid());
-
+  const captureId = opts.captureId ?? nanoid();
   const chunks = splitInput(text);
 
   if (opts.createNew) {
@@ -52,22 +44,10 @@ export async function startOrganise(opts: StartOrganiseOptions): Promise<string>
     });
   }
 
+  // Always run the rules organiser synchronously and write to sessionStorage.
+  const result = organise(text, new Date(), captureId);
+  sessionStorage.setItem(`drafts:${captureId}`, JSON.stringify(result));
+
   const fromParam = from ? `&from=${from}` : "";
-  const reviewUrl = `/review?capture=${captureId}${fromParam}`;
-
-  if (mode.kind === "ai") {
-    const payload: PendingPayload = {
-      mode: "ai",
-      chunks,
-      now: new Date().toISOString(),
-      captureId,
-    };
-    sessionStorage.setItem(`pending:${captureId}`, JSON.stringify(payload));
-  } else {
-    // Pass the captureId so items are linked to the correct capture row.
-    const result = organise(text, new Date(), captureId);
-    sessionStorage.setItem(`drafts:${captureId}`, JSON.stringify(result));
-  }
-
-  return reviewUrl;
+  return `/review?capture=${captureId}${fromParam}`;
 }

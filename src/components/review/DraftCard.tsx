@@ -21,21 +21,6 @@ export function DraftCard({ draft, onChange, onAccept, onDiscard }: DraftCardPro
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[0.95rem] font-medium text-ink">{draft.title}</p>
-            {draft.origin === "ai" && (
-              <span className="rounded-full border border-teal/30 bg-teal/10 px-2 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-widest text-teal">
-                AI
-              </span>
-            )}
-            {draft.origin === "basic" && (
-              <span className="rounded-full border border-line bg-sunk px-2 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-widest text-faint">
-                Basic
-              </span>
-            )}
-            {draft.uncertain && (
-              <span className="rounded-full border border-mustard/40 bg-mustard/10 px-2 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-widest text-mustard">
-                Uncertain
-              </span>
-            )}
           </div>
           <p className="mt-1 font-mono text-[0.7rem] text-muted">
             {draft.type}

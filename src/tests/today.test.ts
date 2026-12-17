@@ -1,11 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { isOverdue, routinesDueToday, suggestNextAction, suggestionReason } from "@/lib/today";
+import { isOverdue, routinesDueToday, bucketTodayTasks } from "@/lib/today";
 import type { Item, RoutineCompletion } from "@/lib/schemas";
 
 const TODAY = "2024-11-20";
 const YESTERDAY = "2024-11-19";
 const TOMORROW = "2024-11-21";
-const NOW = new Date("2024-11-20T10:00:00");
 
 function makeTask(overrides: Partial<Item> = {}): Item {
   return {
@@ -117,88 +116,64 @@ describe("routinesDueToday", () => {
   });
 });
 
-// ---- suggestNextAction ----
-describe("suggestNextAction", () => {
-  it("returns null when there are no tasks", () => {
-    expect(suggestNextAction([], TODAY, NOW, new Set())).toBeNull();
+// ---- bucketTodayTasks ----
+describe("bucketTodayTasks", () => {
+  it("places an overdue task in priorities", () => {
+    const task = makeTask({ id: "o1", dueDate: YESTERDAY });
+    const { priorities, todo, inProgress } = bucketTodayTasks([task], TODAY);
+    expect(priorities.map((i) => i.id)).toContain("o1");
+    expect(todo.map((i) => i.id)).not.toContain("o1");
+    expect(inProgress.map((i) => i.id)).not.toContain("o1");
   });
 
-  it("returns null when all tasks are dismissed", () => {
-    const task = makeTask({ id: "t1" });
-    expect(suggestNextAction([task], TODAY, NOW, new Set(["t1"]))).toBeNull();
+  it("places a high-priority task in priorities", () => {
+    const task = makeTask({ id: "h1", priority: "high" });
+    const { priorities } = bucketTodayTasks([task], TODAY);
+    expect(priorities.map((i) => i.id)).toContain("h1");
   });
 
-  it("prefers due-today task over undated task", () => {
-    const dueToday = makeTask({ id: "due", dueDate: TODAY });
-    const undated = makeTask({ id: "undated" });
-    const suggestion = suggestNextAction([undated, dueToday], TODAY, NOW, new Set());
-    expect(suggestion?.id).toBe("due");
+  it("places a due-today task (non-priority) in todo", () => {
+    const task = makeTask({ id: "d1", dueDate: TODAY });
+    const { todo } = bucketTodayTasks([task], TODAY);
+    expect(todo.map((i) => i.id)).toContain("d1");
   });
 
-  it("prefers high-priority over normal", () => {
-    const normal = makeTask({ id: "normal" });
-    const high = makeTask({ id: "high", priority: "high" });
-    const suggestion = suggestNextAction([normal, high], TODAY, NOW, new Set());
-    expect(suggestion?.id).toBe("high");
+  it("places an undated task in todo", () => {
+    const task = makeTask({ id: "u1" });
+    const { todo } = bucketTodayTasks([task], TODAY);
+    expect(todo.map((i) => i.id)).toContain("u1");
   });
 
-  it("excludes unresolved conditional tasks", () => {
-    const conditional = makeTask({
-      id: "cond",
+  it("hides future-dated tasks and counts them", () => {
+    const task = makeTask({ id: "f1", dueDate: TOMORROW });
+    const { todo, priorities, futureCount } = bucketTodayTasks([task], TODAY);
+    expect(todo.map((i) => i.id)).not.toContain("f1");
+    expect(priorities.map((i) => i.id)).not.toContain("f1");
+    expect(futureCount).toBe(1);
+  });
+
+  it("places an in_progress task in inProgress regardless of due date", () => {
+    const task = makeTask({ id: "ip1", status: "in_progress", dueDate: TODAY } as Item);
+    const { inProgress, todo, priorities } = bucketTodayTasks([task], TODAY);
+    expect(inProgress.map((i) => i.id)).toContain("ip1");
+    expect(todo.map((i) => i.id)).not.toContain("ip1");
+    expect(priorities.map((i) => i.id)).not.toContain("ip1");
+  });
+
+  it("excludes unresolved conditional tasks from todo and priorities", () => {
+    const task = makeTask({
+      id: "c1",
       condition: { text: "gym open", status: "unresolved" },
     });
-    const plain = makeTask({ id: "plain" });
-    const suggestion = suggestNextAction([conditional, plain], TODAY, NOW, new Set());
-    expect(suggestion?.id).toBe("plain");
+    const { todo, priorities } = bucketTodayTasks([task], TODAY);
+    expect(todo.map((i) => i.id)).not.toContain("c1");
+    expect(priorities.map((i) => i.id)).not.toContain("c1");
   });
 
-  it("excludes done tasks", () => {
-    const done = makeTask({ id: "done", status: "done" });
-    const open = makeTask({ id: "open" });
-    const suggestion = suggestNextAction([done, open], TODAY, NOW, new Set());
-    expect(suggestion?.id).toBe("open");
+  it("does not count in_progress tasks in futureCount", () => {
+    const task = makeTask({ id: "ipf1", status: "in_progress", dueDate: TOMORROW } as Item);
+    const { futureCount } = bucketTodayTasks([task], TODAY);
+    expect(futureCount).toBe(0);
   });
 });
 
-// ---- suggestionReason ----
-describe("suggestionReason", () => {
-  it("returns 'Due today' for a task due today", () => {
-    const task = makeTask({ dueDate: TODAY });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Due today");
-  });
-
-  it("includes duration when set alongside Due today", () => {
-    const task = makeTask({ dueDate: TODAY, durationMin: 30 });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Due today · 30 min");
-  });
-
-  it("returns 'Overdue' for a task with a past due date", () => {
-    const task = makeTask({ dueDate: YESTERDAY });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Overdue");
-  });
-
-  it("includes duration alongside Overdue", () => {
-    const task = makeTask({ dueDate: YESTERDAY, durationMin: 20 });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Overdue · 20 min");
-  });
-
-  it("returns 'High priority' for a high-priority task with no due date", () => {
-    const task = makeTask({ priority: "high" });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("High priority");
-  });
-
-  it("returns 'Quick win · <n> min' for a short undated task with no priority label", () => {
-    const task = makeTask({ durationMin: 10 });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Quick win · 10 min");
-  });
-
-  it("does NOT prefix 'Quick win' when Due today is already set", () => {
-    const task = makeTask({ dueDate: TODAY, durationMin: 10 });
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Due today · 10 min");
-  });
-
-  it("returns 'Next on your list' as fallback when nothing else applies", () => {
-    const task = makeTask();
-    expect(suggestionReason(task, TODAY, NOW)).toBe("Next on your list");
-  });
-});

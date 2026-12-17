@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
-import type { Item, RawCapture, RoutineCompletion, Settings, FocusSession, Job, Reminder, Meal } from "@/lib/schemas";
+import type { Item, RawCapture, RoutineCompletion, Settings, FocusSession, Job, Reminder, Meal, Resource } from "@/lib/schemas";
 
 export class OrganizerDB extends Dexie {
   items!: EntityTable<Item, "id">;
@@ -10,6 +10,7 @@ export class OrganizerDB extends Dexie {
   jobs!: EntityTable<Job, "id">;
   reminders!: EntityTable<Reminder, "id">;
   meals!: EntityTable<Meal, "id">;
+  resources!: EntityTable<Resource, "id">;
 
   constructor() {
     super("OrganizerDB");
@@ -62,6 +63,18 @@ export class OrganizerDB extends Dexie {
           }
         });
       });
+    // v5: add resources table.
+    this.version(5).stores({
+      items: "id, type, status, dueDate, date, captureId, createdAt",
+      rawCaptures: "id, createdAt, sortedAt",
+      routineCompletions: "id, [itemId+date], date, itemId",
+      settings: "id",
+      focusSessions: "id, status, startedAt",
+      jobs: "id, status, createdAt",
+      reminders: "id, createdAt",
+      meals: "id, *times, createdAt",
+      resources: "id, createdAt",
+    });
   }
 }
 

@@ -11,7 +11,6 @@ import { ItemRow } from "@/components/ItemRow";
 import { Section } from "@/components/Section";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
-import { OrganiserModeChip } from "@/components/OrganiserModeChip";
 import Link from "next/link";
 
 export default function InboxPage() {
@@ -23,13 +22,30 @@ export default function InboxPage() {
 
   const [sortingId, setSortingId] = useState<string | null>(null);
 
-  // Later: open tasks with no date and no condition
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
+
+  // Upcoming: non-done tasks with a due date in the future, sorted ascending
+  const upcomingItems = useMemo(
+    () =>
+      items
+        .filter(
+          (i) =>
+            i.type === "task" &&
+            i.status !== "done" &&
+            i.dueDate &&
+            i.dueDate > today
+        )
+        .sort((a, b) => (a.dueDate! > b.dueDate! ? 1 : -1)),
+    [items, today]
+  );
+
+  // Later: non-done tasks with no date and no condition
   const laterItems = useMemo(
     () =>
       items.filter(
         (i) =>
           i.type === "task" &&
-          i.status === "open" &&
+          i.status !== "done" &&
           !i.dueDate &&
           !i.condition
       ),
@@ -42,7 +58,7 @@ export default function InboxPage() {
       items.filter(
         (i) =>
           i.type === "task" &&
-          i.status === "open" &&
+          i.status !== "done" &&
           i.condition &&
           (i.condition.status === "unresolved" || i.condition.status === "active")
       ),
@@ -71,6 +87,7 @@ export default function InboxPage() {
   const isEmpty =
     unsorted.length === 0 &&
     sorted.length === 0 &&
+    upcomingItems.length === 0 &&
     laterItems.length === 0 &&
     waitingItems.length === 0;
 
@@ -96,6 +113,15 @@ export default function InboxPage() {
               />
             ))}
           </div>
+        </Section>
+      )}
+
+      {/* ── Upcoming (future-dated) ── */}
+      {upcomingItems.length > 0 && (
+        <Section title={`Upcoming (${upcomingItems.length})`} tone="teal">
+          {upcomingItems.map((item) => (
+            <ItemRow key={item.id} item={item} use12h={settings.use12h} />
+          ))}
         </Section>
       )}
 
@@ -250,8 +276,7 @@ function UnsortedCard({ capture, isSorting, onSort, onDelete }: UnsortedCardProp
       )}
 
       {/* Sort action */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t-[1.5px] border-dashed border-line pt-3">
-        <OrganiserModeChip />
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t-[1.5px] border-dashed border-line pt-3">
         <button
           onClick={onSort}
           disabled={isSorting}

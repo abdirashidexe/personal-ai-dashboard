@@ -7,7 +7,6 @@ import { createCapture } from "@/db/repositories/captures";
 import { splitInput } from "@/lib/organise/split";
 import { startOrganise } from "@/lib/organise/start";
 import { Boomerang } from "@/components/retro/shapes";
-import { OrganiserModeChip } from "@/components/OrganiserModeChip";
 import { nanoid } from "nanoid";
 
 export function CaptureBox() {
@@ -88,8 +87,7 @@ export function CaptureBox() {
       {saved && (
         <p className="mt-2 text-sm font-semibold text-teal">Saved to Inbox ✓</p>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <OrganiserModeChip />
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-2">
           <button
             onClick={handleDropInInbox}

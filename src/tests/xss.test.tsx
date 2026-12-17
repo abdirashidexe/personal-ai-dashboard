@@ -1,9 +1,9 @@
 /**
  * XSS safety test.
  *
- * Verifies that model-produced strings are always rendered as React text nodes
+ * Verifies that user-supplied strings are always rendered as React text nodes
  * (HTML-escaped), never as raw HTML. This provides a regression guard against
- * accidental dangerouslySetInnerHTML or innerHTML usage on model output.
+ * accidental dangerouslySetInnerHTML or innerHTML usage on user input.
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -41,7 +41,6 @@ function makeDraft(title: string): DraftItem {
     title,
     sourceText: title,
     captureId: "cap1",
-    origin: "ai",
   };
 }
 

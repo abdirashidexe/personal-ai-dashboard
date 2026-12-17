@@ -10,8 +10,7 @@ export default defineConfig({
     globals: true,
     pool: "vmThreads",
     setupFiles: [],
-    // Exclude the eval script from the main suite — run it with npm run eval:ai
-    exclude: ["**/node_modules/**", "src/eval/**"],
+    exclude: ["**/node_modules/**"],
   },
   resolve: {
     alias: {

@@ -11,6 +11,7 @@ const links = [
   { href: "/", label: "Today" },
   { href: "/inbox", label: "Inbox" },
   { href: "/jobs", label: "Jobs" },
+  { href: "/resources", label: "Resources" },
   { href: "/reminders", label: "Reminders" },
   { href: "/meals", label: "Meals" },
   { href: "/focus", label: "Focus" },

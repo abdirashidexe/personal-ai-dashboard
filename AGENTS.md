@@ -1,3 +1,17 @@
+## No network calls
+
+This app makes no outbound network calls of its own. The Content Security
+Policy (`connect-src 'self'`) enforces this in the browser.
+
+**Agents must not:**
+- Add any `fetch`, `XMLHttpRequest`, or WebSocket calls to external hosts.
+- Widen `connect-src` in `src/app/layout.tsx` to include external origins.
+- Add any LLM or external-API integration (local or remote).
+
+The only permitted network activity is loading the app assets themselves
+(`'self'`). The optional Google Calendar panel is a sandboxed iframe embed —
+it does not receive any data from this application.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
