@@ -3,11 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import { DEFAULT_SETTINGS, parseSettings } from "@/lib/schemas";
-import type { Item, Settings, RawCapture, RoutineCompletion, FocusSession, Job, Reminder, Meal, Resource } from "@/lib/schemas";
-
-export function useAllItems(): Item[] {
-  return useLiveQuery(() => db.items.toArray(), [], []) as Item[];
-}
+import type { Item, Settings, RoutineCompletion, FocusSession, Job, Reminder, Meal, Resource } from "@/lib/schemas";
 
 export function useOpenItems(): Item[] {
   return useLiveQuery(
@@ -32,48 +28,6 @@ export function useItemsCompletedOn(date: string): Item[] {
     [date],
     []
   ) as Item[];
-}
-
-export function useItemsByCapture(captureId: string): Item[] {
-  return useLiveQuery(
-    () => db.items.where("captureId").equals(captureId).toArray(),
-    [captureId],
-    []
-  ) as Item[];
-}
-
-export function useAllCaptures(): RawCapture[] {
-  return useLiveQuery(
-    () => db.rawCaptures.orderBy("createdAt").reverse().toArray(),
-    [],
-    []
-  ) as RawCapture[];
-}
-
-/** Captures that have NOT been sorted yet, newest first. */
-export function useUnsortedCaptures(): RawCapture[] {
-  return useLiveQuery(
-    () =>
-      db.rawCaptures
-        .filter((c) => !c.sortedAt)
-        .reverse()
-        .sortBy("createdAt"),
-    [],
-    []
-  ) as RawCapture[];
-}
-
-/** Captures that have been sorted, newest first. */
-export function useSortedCaptures(): RawCapture[] {
-  return useLiveQuery(
-    () =>
-      db.rawCaptures
-        .filter((c) => !!c.sortedAt)
-        .reverse()
-        .sortBy("createdAt"),
-    [],
-    []
-  ) as RawCapture[];
 }
 
 export function useSettings(): Settings {

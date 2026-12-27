@@ -16,12 +16,13 @@ vi.mock("@/db/repositories/items", () => ({
   markDone: vi.fn(),
   deleteItem: vi.fn(),
   postponeItem: vi.fn(),
+  setItemStatus: vi.fn(),
+  updateItem: vi.fn(),
 }));
 
-import { DraftCard } from "@/components/review/DraftCard";
-import { NeedsReviewCard } from "@/components/review/NeedsReviewCard";
 import { ItemRow } from "@/components/ItemRow";
-import type { DraftItem, NeedsReview, Item } from "@/lib/schemas";
+import { TaskBoard } from "@/components/TaskBoard";
+import type { Item } from "@/lib/schemas";
 
 // ---- XSS payloads ----
 
@@ -33,20 +34,6 @@ const XSS_PAYLOADS = [
 ];
 
 // ---- Helpers ----
-
-function makeDraft(title: string): DraftItem {
-  return {
-    id: "test-id",
-    type: "task",
-    title,
-    sourceText: title,
-    captureId: "cap1",
-  };
-}
-
-function makeNeedsReview(text: string): NeedsReview {
-  return { sourceText: text, reason: text };
-}
 
 function makeItem(title: string): Item {
   return {
@@ -84,18 +71,24 @@ function hasXssAttribute(html: string): boolean {
   return false;
 }
 
-// ---- DraftCard tests ----
+// ---- TaskBoard tests ----
 
-describe("DraftCard — XSS safety", () => {
+describe("TaskBoard — XSS safety", () => {
   for (const payload of XSS_PAYLOADS) {
-    it(`renders title "${payload.slice(0, 30)}…" as escaped text`, () => {
-      const draft = makeDraft(payload);
+    it(`renders task and condition text "${payload.slice(0, 30)}…" as escaped text`, () => {
+      const waitingTask: Item = {
+        ...makeItem(payload),
+        id: "waiting-id",
+        condition: { text: payload, status: "unresolved" },
+      };
       const html = renderToStaticMarkup(
-        <DraftCard
-          draft={draft}
-          onChange={vi.fn()}
-          onAccept={vi.fn()}
-          onDiscard={vi.fn()}
+        <TaskBoard
+          todo={[{ key: "someday", label: "Someday", items: [makeItem(payload)] }]}
+          waiting={[waitingTask]}
+          inProgress={[]}
+          doneToday={[]}
+          use12h
+          onEdit={vi.fn()}
         />
       );
 
@@ -110,115 +103,6 @@ describe("DraftCard — XSS safety", () => {
       }
     });
   }
-
-  it("renders condition text safely", () => {
-    const payload = '<img src="x" onerror="alert(1)">';
-    const draft: DraftItem = {
-      ...makeDraft("Call doctor"),
-      condition: { text: payload, status: "unresolved" },
-    };
-    const html = renderToStaticMarkup(
-      <DraftCard
-        draft={draft}
-        onChange={vi.fn()}
-        onAccept={vi.fn()}
-        onDiscard={vi.fn()}
-      />
-    );
-    expect(containsRawTag(html, "img")).toBe(false);
-    expect(hasXssAttribute(html)).toBe(false);
-    expect(html).toContain("&lt;");
-  });
-
-  it("renders dependency text safely", () => {
-    const payload = "<script>alert(1)</script>";
-    const draft: DraftItem = {
-      ...makeDraft("Study"),
-      dependency: { text: payload },
-    };
-    const html = renderToStaticMarkup(
-      <DraftCard
-        draft={draft}
-        onChange={vi.fn()}
-        onAccept={vi.fn()}
-        onDiscard={vi.fn()}
-      />
-    );
-    expect(containsRawTag(html, "script")).toBe(false);
-  });
-});
-
-// ---- NeedsReviewCard tests ----
-
-describe("NeedsReviewCard — XSS safety", () => {
-  for (const payload of XSS_PAYLOADS) {
-    it(`renders reason "${payload.slice(0, 30)}…" as escaped text`, () => {
-      const entry = makeNeedsReview(payload);
-      const html = renderToStaticMarkup(
-        <NeedsReviewCard
-          entry={entry}
-          captureId="cap1"
-          onAccepted={vi.fn()}
-        />
-      );
-      expect(containsRawTag(html, "img")).toBe(false);
-      expect(containsRawTag(html, "script")).toBe(false);
-      expect(hasXssAttribute(html)).toBe(false);
-      if (payload.includes("<")) {
-        expect(html).toContain("&lt;");
-      }
-    });
-  }
-});
-
-describe("NeedsReviewCard — suggestion XSS safety", () => {
-  it("renders suggestion.startTime safely even with a malicious value", () => {
-    const entry: NeedsReview = {
-      sourceText: "Call at 3pm",
-      reason: "Has a time but no date context",
-      suggestion: {
-        type: "event",
-        date: "2026-12-10",
-        // Hypothetically malicious startTime — in practice always "HH:mm"
-        startTime: '<script>alert(1)</script>',
-        uncertain: true,
-      },
-    };
-    const html = renderToStaticMarkup(
-      <NeedsReviewCard entry={entry} captureId="cap1" onAccepted={vi.fn()} />
-    );
-    expect(containsRawTag(html, "script")).toBe(false);
-    expect(hasXssAttribute(html)).toBe(false);
-    expect(html).toContain("&lt;");
-  });
-
-  it("renders 'Accept as event' button when suggestion is present", () => {
-    const entry: NeedsReview = {
-      sourceText: "Call at 3pm",
-      reason: "Has a time but no date context",
-      suggestion: {
-        type: "event",
-        date: "2026-12-10",
-        startTime: "15:00",
-        uncertain: true,
-      },
-    };
-    const html = renderToStaticMarkup(
-      <NeedsReviewCard entry={entry} captureId="cap1" onAccepted={vi.fn()} />
-    );
-    expect(html).toContain("Accept as event");
-  });
-
-  it("does NOT render 'Accept as event' button when suggestion is absent", () => {
-    const entry: NeedsReview = {
-      sourceText: "???",
-      reason: "Too short to process",
-    };
-    const html = renderToStaticMarkup(
-      <NeedsReviewCard entry={entry} captureId="cap1" onAccepted={vi.fn()} />
-    );
-    expect(html).not.toContain("Accept as event");
-  });
 });
 
 // ---- ItemRow tests ----

@@ -2,32 +2,19 @@
 
 // No local state needed in ItemEditor — controlled by parent
 import type { DraftItem, Category, ItemType } from "@/lib/schemas";
-import { CategorySchema, ItemTypeSchema } from "@/lib/schemas";
+import { CATEGORY_LABELS, CategorySchema } from "@/lib/schemas";
 
 interface ItemEditorProps {
   draft: DraftItem;
   onChange: (updated: DraftItem) => void;
 }
 
-const TYPE_LABELS: Record<ItemType, string> = {
-  task: "Task",
-  event: "Event",
-  routine: "Routine",
-  project: "Project",
-  list_item: "List item",
-};
-
-const CATEGORY_LABELS: Record<Category, string> = {
-  home: "Home",
-  shopping: "Shopping",
-  errands: "Errands",
-  study: "Study",
-  religious: "Religious",
-  personal: "Personal",
-  work: "Work",
-  finance: "Finance",
-  other: "Other",
-};
+// Only types the Today page displays; other stored types would vanish from view.
+const EDITABLE_TYPES: { value: ItemType; label: string }[] = [
+  { value: "task", label: "Task" },
+  { value: "event", label: "Event" },
+  { value: "routine", label: "Routine" },
+];
 
 export function ItemEditor({ draft, onChange }: ItemEditorProps) {
   function update(patch: Partial<DraftItem>) {
@@ -47,24 +34,28 @@ export function ItemEditor({ draft, onChange }: ItemEditorProps) {
         />
       </div>
 
-      {/* Type + Category row */}
+      {/* Type + Tag row */}
       <div className="flex gap-3">
         <div className="flex-1">
           <label className="label">Type</label>
           <select
             value={draft.type}
-            onChange={(e) => update({ type: e.target.value as ItemType })}
+            onChange={(e) => {
+              const type = e.target.value as ItemType;
+              // Routines only show on Today when they repeat daily.
+              update(type === "routine" ? { type, recurrence: "daily" } : { type });
+            }}
             className="field"
           >
-            {ItemTypeSchema.options.map((t) => (
-              <option key={t} value={t}>
-                {TYPE_LABELS[t]}
+            {EDITABLE_TYPES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>
         </div>
         <div className="flex-1">
-          <label className="label">Category</label>
+          <label className="label">Tag</label>
           <select
             value={draft.category ?? ""}
             onChange={(e) =>
@@ -72,7 +63,7 @@ export function ItemEditor({ draft, onChange }: ItemEditorProps) {
             }
             className="field"
           >
-            <option value="">— none —</option>
+            <option value="">No tag</option>
             {CategorySchema.options.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABELS[c]}
@@ -154,19 +145,6 @@ export function ItemEditor({ draft, onChange }: ItemEditorProps) {
             type="time"
             value={draft.time ?? ""}
             onChange={(e) => update({ time: e.target.value || undefined })}
-            className="field"
-          />
-        </div>
-      )}
-
-      {/* List name */}
-      {draft.type === "list_item" && (
-        <div>
-          <label className="label">List name</label>
-          <input
-            type="text"
-            value={draft.listName ?? ""}
-            onChange={(e) => update({ listName: e.target.value || undefined })}
             className="field"
           />
         </div>

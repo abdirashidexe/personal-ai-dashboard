@@ -9,7 +9,6 @@ import { SITE_ICONS, DEFAULT_SITE_ICON } from "@/lib/siteIcons";
 
 const links = [
   { href: "/", label: "Today" },
-  { href: "/inbox", label: "Inbox" },
   { href: "/jobs", label: "Jobs" },
   { href: "/resources", label: "Resources" },
   { href: "/reminders", label: "Reminders" },

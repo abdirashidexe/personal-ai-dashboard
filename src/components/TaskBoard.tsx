@@ -3,8 +3,10 @@
 import { useState, useCallback } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import { ItemRow } from "./ItemRow";
+import { AddTaskForm } from "./AddForms";
 import type { Item } from "@/lib/schemas";
-import { setItemStatus } from "@/db/repositories/items";
+import type { TodoGroup } from "@/lib/today";
+import { setItemStatus, updateItem } from "@/db/repositories/items";
 
 // ---------------------------------------------------------------------------
 // Status types
@@ -22,6 +24,9 @@ const STATUS_TONES: Record<BoardStatus, string> = {
   in_progress: "var(--teal)",
   done: "var(--olive)",
 };
+
+// Custom drag type, so text dragged into the add form isn't treated as a task.
+const DRAG_TYPE = "application/x-aporia-item";
 
 // ---------------------------------------------------------------------------
 // Status pill — mobile-friendly tap fallback for changing status
@@ -102,7 +107,7 @@ function TaskBoardRow({
 }) {
   const handleDragStart = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
-      e.dataTransfer.setData("text/plain", item.id);
+      e.dataTransfer.setData(DRAG_TYPE, item.id);
       e.dataTransfer.effectAllowed = "move";
     },
     [item.id]
@@ -126,11 +131,40 @@ function TaskBoardRow({
 }
 
 // ---------------------------------------------------------------------------
-// Drop section
+// Drop target — moves a dragged row to `targetStatus`
+// ---------------------------------------------------------------------------
+function useDropTarget(targetStatus: BoardStatus) {
+  const [dragOver, setDragOver] = useState(false);
+
+  const dropHandlers = {
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      setDragOver(true);
+    },
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => {
+      // Only clear when leaving the section itself, not child elements
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+        setDragOver(false);
+      }
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      const id = e.dataTransfer.getData(DRAG_TYPE);
+      if (!id) return;
+      e.preventDefault();
+      setDragOver(false);
+      setItemStatus(id, targetStatus);
+    },
+  };
+
+  return { dragOver, dropHandlers };
+}
+
+// ---------------------------------------------------------------------------
+// Drop section (In progress / Done today)
 // ---------------------------------------------------------------------------
 function DropSection({
   targetStatus,
-  onDrop,
   title,
   tone,
   children,
@@ -138,44 +172,23 @@ function DropSection({
   alwaysShow = false,
 }: {
   targetStatus: BoardStatus;
-  onDrop: (itemId: string, to: BoardStatus) => void;
   title: string;
-  tone: "rust" | "mustard" | "teal" | "olive";
+  tone: "teal" | "olive";
   children: React.ReactNode;
   empty: boolean;
   alwaysShow?: boolean;
 }) {
-  const [dragOver, setDragOver] = useState(false);
+  const { dragOver, dropHandlers } = useDropTarget(targetStatus);
 
   if (!alwaysShow && empty) return null;
 
   const toneVar: Record<typeof tone, string> = {
-    rust: "var(--rust)",
-    mustard: "var(--mustard)",
     teal: "var(--teal)",
     olive: "var(--olive)",
   };
 
   return (
-    <div
-      className="mb-10"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={(e) => {
-        // Only clear when leaving the section itself, not child elements
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-          setDragOver(false);
-        }
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragOver(false);
-        const id = e.dataTransfer.getData("text/plain");
-        if (id) onDrop(id, targetStatus);
-      }}
-    >
+    <div className="mb-10" {...dropHandlers}>
       {/* Section header */}
       <div className="mb-4 flex items-center gap-2">
         <span
@@ -208,74 +221,149 @@ function DropSection({
 }
 
 // ---------------------------------------------------------------------------
+// Waiting on a condition — collapsed at the bottom of the To do card
+// ---------------------------------------------------------------------------
+function WaitingGroup({ items }: { items: Item[] }) {
+  async function resolveCondition(item: Item, status: "active" | "dismissed") {
+    if (!item.condition) return;
+    await updateItem(item.id, { condition: { ...item.condition, status } });
+  }
+
+  return (
+    <details className="group mt-6 border-t-[1.5px] border-dashed border-line pt-4">
+      <summary className="eyebrow flex cursor-pointer select-none items-center gap-2 py-1 transition-colors hover:text-ink">
+        <ChevronDown
+          size={14}
+          className="transition-transform group-open:rotate-180"
+        />
+        Waiting on a condition
+        <span className="font-mono text-faint">{items.length}</span>
+      </summary>
+      <div className="mt-2 divide-y-[1.5px] divide-dashed divide-line">
+        {items.map((item) => (
+          <div key={item.id} className="flex items-start justify-between gap-3 py-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.95rem] text-ink">{item.title}</p>
+              {item.condition && (
+                <p className="mt-0.5 text-xs font-medium italic text-rust-deep">
+                  if {item.condition.text}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-shrink-0 gap-1">
+              <button
+                onClick={() => resolveCondition(item, "active")}
+                className="btn btn-primary btn-sm"
+              >
+                Activate
+              </button>
+              <button
+                onClick={() => resolveCondition(item, "dismissed")}
+                className="btn btn-ghost btn-sm"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// To do card — add form + every open task, grouped by date
+// ---------------------------------------------------------------------------
+function TodoCard({
+  groups,
+  waiting,
+  use12h,
+  onEdit,
+}: {
+  groups: TodoGroup[];
+  waiting: Item[];
+  use12h: boolean;
+  onEdit: (item: Item) => void;
+}) {
+  const { dragOver, dropHandlers } = useDropTarget("open");
+
+  return (
+    <section
+      {...dropHandlers}
+      className={[
+        "card pop-mustard mb-10 p-6 sm:p-7",
+        dragOver ? "outline-2 outline-offset-4 outline-dashed outline-mustard" : "",
+      ].join(" ")}
+    >
+      <h2 className="font-display text-2xl font-bold text-ink">To do</h2>
+      <p className="mb-5 mt-1 text-sm text-muted">
+        Everything on your list, soonest first.
+      </p>
+
+      <AddTaskForm />
+
+      <div className="mt-6 space-y-6">
+        {groups.length === 0 ? (
+          <p className="text-sm italic text-faint">Nothing to do. Add a task above.</p>
+        ) : (
+          groups.map((group) => (
+            <div key={group.key}>
+              <h3
+                className={[
+                  "eyebrow flex items-center gap-2",
+                  group.key === "overdue" ? "text-rust" : "",
+                ].join(" ")}
+              >
+                {group.label}
+                <span className="font-mono text-faint">{group.items.length}</span>
+              </h3>
+              <div className="divide-y-[1.5px] divide-dashed divide-line">
+                {group.items.map((item) => (
+                  <TaskBoardRow
+                    key={item.id}
+                    item={item}
+                    use12h={use12h}
+                    onEdit={onEdit}
+                  />
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {waiting.length > 0 && <WaitingGroup items={waiting} />}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // TaskBoard
 // ---------------------------------------------------------------------------
 export interface TaskBoardProps {
-  priorities: Item[];
-  todo: Item[];
+  todo: TodoGroup[];
+  waiting: Item[];
   inProgress: Item[];
   doneToday: Item[];
-  futureCount: number;
   use12h: boolean;
   onEdit: (item: Item) => void;
 }
 
 export function TaskBoard({
-  priorities,
   todo,
+  waiting,
   inProgress,
   doneToday,
-  futureCount,
   use12h,
   onEdit,
 }: TaskBoardProps) {
-  const handleDrop = useCallback(async (itemId: string, to: BoardStatus) => {
-    await setItemStatus(itemId, to);
-  }, []);
-
   return (
     <div>
-      {/* Priorities */}
-      <DropSection
-        targetStatus="open"
-        onDrop={handleDrop}
-        title="Priorities"
-        tone="rust"
-        empty={priorities.length === 0}
-      >
-        {priorities.map((item) => (
-          <TaskBoardRow
-            key={item.id}
-            item={item}
-            use12h={use12h}
-            onEdit={onEdit}
-          />
-        ))}
-      </DropSection>
-
-      {/* To do */}
-      <DropSection
-        targetStatus="open"
-        onDrop={handleDrop}
-        title="To do"
-        tone="mustard"
-        empty={todo.length === 0}
-        alwaysShow
-      >
-        {todo.map((item) => (
-          <TaskBoardRow
-            key={item.id}
-            item={item}
-            use12h={use12h}
-            onEdit={onEdit}
-          />
-        ))}
-      </DropSection>
+      <TodoCard groups={todo} waiting={waiting} use12h={use12h} onEdit={onEdit} />
 
       {/* In progress */}
       <DropSection
         targetStatus="in_progress"
-        onDrop={handleDrop}
         title="In progress"
         tone="teal"
         empty={inProgress.length === 0}
@@ -294,7 +382,6 @@ export function TaskBoard({
       {/* Done today */}
       <DropSection
         targetStatus="done"
-        onDrop={handleDrop}
         title="Done today"
         tone="olive"
         empty={doneToday.length === 0}
@@ -309,14 +396,6 @@ export function TaskBoard({
           />
         ))}
       </DropSection>
-
-      {/* Footnote for future-dated tasks */}
-      {futureCount > 0 && (
-        <p className="mb-6 text-xs text-faint">
-          * {futureCount} task{futureCount !== 1 ? "s" : ""} scheduled for a future day —{" "}
-          {"they'll"} appear here on their day. See them all in Inbox.
-        </p>
-      )}
     </div>
   );
 }

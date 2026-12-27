@@ -24,10 +24,6 @@ export async function getAllItems(): Promise<Item[]> {
   return db.items.toArray();
 }
 
-export async function getItemsByCapture(captureId: string): Promise<Item[]> {
-  return db.items.where("captureId").equals(captureId).toArray();
-}
-
 export async function getItemsByType(type: Item["type"]): Promise<Item[]> {
   return db.items.where("type").equals(type).toArray();
 }

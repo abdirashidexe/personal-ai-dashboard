@@ -117,63 +117,106 @@ describe("routinesDueToday", () => {
 });
 
 // ---- bucketTodayTasks ----
+// TODAY is Wednesday 2024-11-20; weeks start on Sunday, so this week ends
+// Sat 2024-11-23 and next week runs Sun 2024-11-24 to Sat 2024-11-30.
 describe("bucketTodayTasks", () => {
-  it("places an overdue task in priorities", () => {
-    const task = makeTask({ id: "o1", dueDate: YESTERDAY });
-    const { priorities, todo, inProgress } = bucketTodayTasks([task], TODAY);
-    expect(priorities.map((i) => i.id)).toContain("o1");
-    expect(todo.map((i) => i.id)).not.toContain("o1");
-    expect(inProgress.map((i) => i.id)).not.toContain("o1");
+  function groupOf(task: Item, today = TODAY) {
+    return bucketTodayTasks([task], today).todo.find((g) =>
+      g.items.some((i) => i.id === task.id)
+    )?.key;
+  }
+
+  it("orders groups from overdue down to someday", () => {
+    const tasks = [
+      makeTask({ id: "someday" }),
+      makeTask({ id: "later", dueDate: "2024-12-05" }),
+      makeTask({ id: "nextWeek", dueDate: "2024-11-26" }),
+      makeTask({ id: "thisWeek", dueDate: "2024-11-22" }),
+      makeTask({ id: "tomorrow", dueDate: TOMORROW }),
+      makeTask({ id: "today", dueDate: TODAY }),
+      makeTask({ id: "overdue", dueDate: YESTERDAY }),
+    ];
+    const { todo } = bucketTodayTasks(tasks, TODAY);
+    expect(todo.map((g) => g.key)).toEqual([
+      "overdue",
+      "today",
+      "tomorrow",
+      "thisWeek",
+      "nextWeek",
+      "later",
+      "someday",
+    ]);
+    expect(todo.map((g) => g.items.map((i) => i.id))).toEqual(
+      todo.map((g) => [g.key])
+    );
   });
 
-  it("places a high-priority task in priorities", () => {
-    const task = makeTask({ id: "h1", priority: "high" });
-    const { priorities } = bucketTodayTasks([task], TODAY);
-    expect(priorities.map((i) => i.id)).toContain("h1");
+  it("leaves out empty groups", () => {
+    const { todo } = bucketTodayTasks([makeTask({ id: "u1" })], TODAY);
+    expect(todo.map((g) => g.key)).toEqual(["someday"]);
+    expect(todo[0].label).toBe("Someday");
   });
 
-  it("places a due-today task (non-priority) in todo", () => {
-    const task = makeTask({ id: "d1", dueDate: TODAY });
-    const { todo } = bucketTodayTasks([task], TODAY);
-    expect(todo.map((i) => i.id)).toContain("d1");
+  it("splits this week and next week on Sunday", () => {
+    expect(groupOf(makeTask({ dueDate: "2024-11-23" }))).toBe("thisWeek");
+    expect(groupOf(makeTask({ dueDate: "2024-11-24" }))).toBe("nextWeek");
+    expect(groupOf(makeTask({ dueDate: "2024-11-30" }))).toBe("nextWeek");
+    expect(groupOf(makeTask({ dueDate: "2024-12-01" }))).toBe("later");
   });
 
-  it("places an undated task in todo", () => {
-    const task = makeTask({ id: "u1" });
-    const { todo } = bucketTodayTasks([task], TODAY);
-    expect(todo.map((i) => i.id)).toContain("u1");
+  it("puts tomorrow in Tomorrow even when tomorrow starts next week", () => {
+    const saturday = "2024-11-23";
+    expect(groupOf(makeTask({ dueDate: "2024-11-24" }), saturday)).toBe("tomorrow");
   });
 
-  it("hides future-dated tasks and counts them", () => {
-    const task = makeTask({ id: "f1", dueDate: TOMORROW });
-    const { todo, priorities, futureCount } = bucketTodayTasks([task], TODAY);
-    expect(todo.map((i) => i.id)).not.toContain("f1");
-    expect(priorities.map((i) => i.id)).not.toContain("f1");
-    expect(futureCount).toBe(1);
+  it("sorts within a group by due date, then by creation time", () => {
+    const tasks = [
+      makeTask({ id: "late", dueDate: "2024-11-30", createdAt: "2024-11-01T00:00:00.000Z" }),
+      makeTask({ id: "newer", dueDate: "2024-11-25", createdAt: "2024-11-19T00:00:00.000Z" }),
+      makeTask({ id: "older", dueDate: "2024-11-25", createdAt: "2024-11-18T00:00:00.000Z" }),
+    ];
+    const [nextWeek] = bucketTodayTasks(tasks, TODAY).todo;
+    expect(nextWeek.items.map((i) => i.id)).toEqual(["older", "newer", "late"]);
+  });
+
+  it("does not rank high-priority tasks ahead of their date", () => {
+    expect(groupOf(makeTask({ priority: "high" }))).toBe("someday");
   });
 
   it("places an in_progress task in inProgress regardless of due date", () => {
-    const task = makeTask({ id: "ip1", status: "in_progress", dueDate: TODAY } as Item);
-    const { inProgress, todo, priorities } = bucketTodayTasks([task], TODAY);
-    expect(inProgress.map((i) => i.id)).toContain("ip1");
-    expect(todo.map((i) => i.id)).not.toContain("ip1");
-    expect(priorities.map((i) => i.id)).not.toContain("ip1");
+    const task = makeTask({ id: "ip1", status: "in_progress", dueDate: TODAY });
+    const { inProgress, todo } = bucketTodayTasks([task], TODAY);
+    expect(inProgress.map((i) => i.id)).toEqual(["ip1"]);
+    expect(todo).toHaveLength(0);
   });
 
-  it("excludes unresolved conditional tasks from todo and priorities", () => {
+  it("moves tasks with an unresolved condition to waiting", () => {
     const task = makeTask({
       id: "c1",
       condition: { text: "gym open", status: "unresolved" },
     });
-    const { todo, priorities } = bucketTodayTasks([task], TODAY);
-    expect(todo.map((i) => i.id)).not.toContain("c1");
-    expect(priorities.map((i) => i.id)).not.toContain("c1");
+    const { todo, waiting } = bucketTodayTasks([task], TODAY);
+    expect(waiting.map((i) => i.id)).toEqual(["c1"]);
+    expect(todo).toHaveLength(0);
   });
 
-  it("does not count in_progress tasks in futureCount", () => {
-    const task = makeTask({ id: "ipf1", status: "in_progress", dueDate: TOMORROW } as Item);
-    const { futureCount } = bucketTodayTasks([task], TODAY);
-    expect(futureCount).toBe(0);
+  it("lists an activated conditional task by date, never as overdue", () => {
+    const task = makeTask({
+      id: "c2",
+      dueDate: YESTERDAY,
+      condition: { text: "gym open", status: "active" },
+    });
+    const { waiting } = bucketTodayTasks([task], TODAY);
+    expect(waiting).toHaveLength(0);
+    expect(groupOf(task)).toBe("today");
+  });
+
+  it("ignores events and routines", () => {
+    const event = makeTask({ id: "e1", type: "event", date: TODAY });
+    const { todo, inProgress, waiting } = bucketTodayTasks([event, makeRoutine()], TODAY);
+    expect(todo).toHaveLength(0);
+    expect(inProgress).toHaveLength(0);
+    expect(waiting).toHaveLength(0);
   });
 });
 

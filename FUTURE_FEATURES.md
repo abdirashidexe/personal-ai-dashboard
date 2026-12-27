@@ -40,8 +40,32 @@ The ranking logic lived in `src/lib/today/index.ts` (`suggestNextAction`, `sugge
 
 ---
 
-## ReviewSuggestion auto-fill (event pre-fill in Review)
+## Brain dump, organiser, Review, and Inbox
 
-The organiser engine could attach a `suggestion` to a `NeedsReview` entry when it detected a time phrase without a date (e.g. "call dentist at 3pm"). The Review page showed "Suggested: event today at 3:00 PM" with a one-tap accept button that created the event immediately without further editing.
+**What it was**
 
-This is kept in the codebase (in `NeedsReviewCard`) but could be expanded — for example, suggesting a category, a duration, or a list name rather than just an event time.
+The Today page had a "What's on your mind?" box for free-form text. A rules-based organiser split each dump into lines and classified every line as a task, event, routine, project, or list item, reading dates and times from phrases like "tomorrow" or "Monday at 3pm". Lines it couldn't place went to **Needs review**, sometimes with a one-tap suggestion (e.g. "call dentist at 3pm" → "event today at 3:00 PM"). The **Review** page let you edit, accept, or discard each item before it was saved. **Drop in Inbox** saved a dump unsorted, and the **Inbox** page held unsorted dumps, undated tasks ("Later"), tasks waiting on a condition, and a history of sorted dumps.
+
+**Why it was removed**
+
+Today became a single to-do list ranked by date, where tasks are added with a title, a date picker, and an optional tag. With dates picked by hand there was nothing left to parse, and everything the Inbox held now lives on Today: undated tasks under "Someday" and conditional tasks under "Waiting on a condition".
+
+**How to bring it back**
+
+Restore from commit `0f32cdc`. The organiser was `src/lib/organise/` (`split`, `rules`, `dates`, `start`, `index`), tested by `src/tests/` (`split`, `rules`, `dates`, `organiser-fixtures`, and `fixtures/`). The UI was `src/components/CaptureBox.tsx`, `src/components/review/` (`DraftCard`, `NeedsReviewCard`), `src/app/review/page.tsx`, and `src/app/inbox/page.tsx`, with capture storage in `src/db/repositories/captures.ts`. The `rawCaptures` table and the `captureId`, `sourceText`, and `listName` item fields were kept, so old dumps are still stored and backups still include them.
+
+---
+
+## Priorities
+
+**What it was**
+
+A **Priorities** section above To do on the Today page listed overdue tasks and tasks with `priority: "high"`.
+
+**Why it was removed**
+
+The date-ranked To do list replaced it: overdue tasks are the first group. Nothing in the app ever set `priority: "high"`, so in practice the section only ever showed overdue tasks.
+
+**How to bring it back**
+
+The `priority` field is still on the item schema, so older items and backups keep their value, but nothing sets or reads it. The old grouping was `bucketTodayTasks` in `src/lib/today/index.ts` at commit `0f32cdc`. A priority picker in `ItemEditor` would be needed for it to be useful.

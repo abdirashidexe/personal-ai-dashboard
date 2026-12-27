@@ -14,6 +14,18 @@ export const CategorySchema = z.enum([
 ]);
 export type Category = z.infer<typeof CategorySchema>;
 
+export const CATEGORY_LABELS: Record<Category, string> = {
+  home: "Home",
+  shopping: "Shopping",
+  errands: "Errands",
+  study: "Study",
+  religious: "Religious",
+  personal: "Personal",
+  work: "Work",
+  finance: "Finance",
+  other: "Other",
+};
+
 export const ItemTypeSchema = z.enum([
   "task",
   "event",
@@ -56,6 +68,7 @@ export const ItemSchema = z.object({
   updatedAt: z.string(),
   /** ISO timestamp set when status is moved to "done". Cleared when re-opened. */
   completedAt: z.string().optional(),
+  // No longer set by the app; kept so older items and backups still load.
   datePhrase: z.string().optional(),
   priority: z.enum(["high", "normal"]).optional(),
 
@@ -80,6 +93,7 @@ export const ItemSchema = z.object({
 export type Item = z.infer<typeof ItemSchema>;
 
 // ---- RawCapture ----
+// Old brain dumps. No longer created, but kept so stored dumps and backups still load.
 export const RawCaptureSchema = z.object({
   id: z.string(),
   text: z.string(),
@@ -137,72 +151,23 @@ export function parseSettings(raw: unknown): Settings {
   return SettingsSchema.parse({ ...DEFAULT_SETTINGS, ...(raw as object ?? {}) });
 }
 
-// ---- DraftItem (held in sessionStorage before acceptance) ----
-export const DraftItemSchema = z.object({
-  id: z.string(),
-  type: ItemTypeSchema,
-  title: z.string(),
-  category: CategorySchema.optional(),
-  sourceText: z.string(),
-  captureId: z.string().optional(),
-  datePhrase: z.string().optional(),
-  priority: z.enum(["high", "normal"]).optional(),
-
-  // task
-  dueDate: z.string().optional(),
-  durationMin: z.number().optional(),
-  condition: ConditionSchema.optional(),
-  dependency: DependencySchema.optional(),
-
-  // event
-  date: z.string().optional(),
-  startTime: z.string().optional(),
-  endTime: z.string().nullable().optional(),
-
-  // routine
-  recurrence: z.literal("daily").optional(),
-  time: z.string().optional(),
-
-  // list_item
-  listName: z.string().optional(),
-});
-export type DraftItem = z.infer<typeof DraftItemSchema>;
-
-// ---- ReviewSuggestion ----
-/**
- * Pre-filled suggestion attached to a needs-review entry.
- * Currently only produced for "time without date" cases (clock time → event today).
- */
-export const ReviewSuggestionSchema = z.object({
-  /** The item type the suggestion proposes (always "event" for now). */
-  type: z.literal("event"),
-  /** Today's date (YYYY-MM-DD). Marked uncertain so the user can change it. */
-  date: z.string(),
-  /** Extracted start time (HH:mm). */
-  startTime: z.string(),
-  /** Always true — the date is assumed, the user must confirm. */
-  uncertain: z.literal(true),
-});
-export type ReviewSuggestion = z.infer<typeof ReviewSuggestionSchema>;
-
-// ---- NeedsReview ----
-export const NeedsReviewSchema = z.object({
-  sourceText: z.string(),
-  reason: z.string(),
-  /** Optional pre-filled suggestion for one-tap acceptance. */
-  suggestion: ReviewSuggestionSchema.optional(),
-});
-export type NeedsReview = z.infer<typeof NeedsReviewSchema>;
-
-// ---- OrganiseResult ----
-export const OrganiseResultSchema = z.object({
-  drafts: z.array(DraftItemSchema),
-  needsReview: z.array(NeedsReviewSchema),
-  linesIn: z.number(),
-  itemsOut: z.number(),
-  captureId: z.string(),
-});
-export type OrganiseResult = z.infer<typeof OrganiseResultSchema>;
+// ---- DraftItem (the fields the edit form can change) ----
+export type DraftItem = Pick<
+  Item,
+  | "id"
+  | "type"
+  | "title"
+  | "category"
+  | "dueDate"
+  | "durationMin"
+  | "condition"
+  | "dependency"
+  | "date"
+  | "startTime"
+  | "endTime"
+  | "recurrence"
+  | "time"
+>;
 
 // ---- FocusSession ----
 export const FocusSessionSchema = z.object({

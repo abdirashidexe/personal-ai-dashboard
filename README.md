@@ -1,6 +1,6 @@
 # Organiser
 
-A private, local-first personal organiser. Dump messy thoughts into a capture box; the app splits and classifies them into structured items; review, accept, or discard each one; then act on what matters from a calm Today view.
+A private, local-first personal organiser. One to-do list ranked by date, plus today's events and daily routines, all on a calm Today page.
 
 **Data never leaves your browser.** Everything is stored in IndexedDB (via Dexie) in the browser you use. No accounts, no cloud, no syncing. The app makes no network calls of its own — enforced by `connect-src 'self'` in the Content Security Policy. The optional Google Calendar panel is a Google iframe embed loaded inside a sandboxed frame; no data from this app is sent to it.
 
@@ -27,40 +27,17 @@ npm run dev
 
 ## How it works
 
-### Capture
-On the **Today** page, type (or paste) anything into the capture box. Two actions are available:
-
-- **Drop in Inbox** — saves the raw dump to the Inbox immediately. Nothing is sorted yet. The box clears and you're done.
-- **Organise now** — sorts the dump straight away and takes you to the Review page.
-
-Each line or sentence is classified by a rules-based engine into one of:
-
-- **Task** — a one-off to-do, with optional due date, duration, condition, and dependency
-- **Event** — fixed date + start time (e.g. "Doctor tonight at 8 PM")
-- **Routine** — daily recurring item (e.g. "Pray Fajr daily at 5:30am")
-- **Project** — a larger goal
-- **List item** — shopping/list entry (e.g. "Buy milk")
-
-Items with an ambiguous time (time present but no date word) go to **Needs Review** so nothing is silently dropped. The rule engine enforces `lines in === items out`.
-
-### Review
-Every item is editable before being saved. Accept individually or **Accept all**. Only accepted items are written to the database. Once all items are handled the dump is marked as sorted and moves to the History section in Inbox.
-
 ### Today
-- Capture box with Drop in Inbox / Organise now
-- Today's events (sorted by time), with a collapsible Google Calendar below
-- **Do next** card — deterministic pick (fits before next event → due today → overdue → high priority → shorter first) with **Start focus**, **Done**, and **Skip** (skips persist until tomorrow)
-- Priority tasks (due today, overdue, high priority) — the "Do next" item is excluded to avoid duplication
-- Daily routines with a **Done** button
-- Inbox summary link when unsorted dumps or later/waiting items exist
+Everything lives on the **Today** page, top to bottom:
 
-### Inbox
-Everything that isn't for today lives here:
+- **To do** — every open task, soonest first. Add a task with a title, an optional due date (date picker), and an optional tag (Home, Shopping, Errands, Study, Religious, Personal, Work, Finance, Other). Tasks are grouped as **Overdue**, **Today**, **Tomorrow**, **This week** (through Saturday), **Next week**, **Later**, and **Someday** (no due date), so once today's tasks are done, tomorrow's are at the top.
+- **Waiting on a condition** — a collapsed group at the bottom of the To do card for tasks blocked by an "if …" clause. **Activate** or **Dismiss** moves the task into the list.
+- **In progress** and **Done today** — drag a task between the board's sections, or change it from the task's status menu.
+- **Today's events** — sorted by start time. **+ Add** takes a name, a date, and optional start and end times; an event on another date appears here on that day.
+- **Routines today** — daily routines with a **Done** button. **+ Add** creates a daily routine with an optional time.
+- **Calendar** — a collapsible Google Calendar embed at the very bottom.
 
-- **Unsorted dumps** — raw captures you dropped in without sorting. Each has a **Sort** button that takes you to the Review page and routes back to Inbox when done.
-- **Later** — open tasks with no due date and no condition.
-- **Waiting on a condition** — tasks blocked by an "if …" clause, with Activate and Dismiss.
-- **History** — sorted captures, collapsed by default, showing date and original text.
+Every task, event, and routine can be edited or deleted from its row.
 
 ### Focus
 A site-wide stopwatch for timed focus sessions. The sticky header shows the active session on every page — start it by clicking **Focus**, type a title (defaults to "Focus session"), and press **Start**. From the header you can pause, resume, finish (saves to history), or cancel (discards) at any time. The browser tab title shows the running elapsed time so you can monitor it from other tabs.

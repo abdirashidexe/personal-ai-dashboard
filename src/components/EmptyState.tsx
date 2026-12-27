@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
 import { Atom, Boomerang, Starburst } from "@/components/retro/shapes";
 
 /** Little UPA-style vignette for empty screens. */
-export function EmptyState({ message, children }: { message: string; children?: ReactNode }) {
+export function EmptyState({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center py-12 text-center">
       <div aria-hidden="true" className="decor relative mb-6 h-28 w-40">
@@ -13,7 +12,6 @@ export function EmptyState({ message, children }: { message: string; children?: 
         <Starburst size={12} className="animate-twinkle absolute bottom-3 right-5 text-olive [animation-delay:1.2s]" />
       </div>
       <p className="font-display text-lg italic text-muted">{message}</p>
-      {children}
     </div>
   );
 }

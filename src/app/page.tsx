@@ -1,41 +1,38 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Check } from "lucide-react";
-import { CaptureBox } from "@/components/CaptureBox";
+import { Check, Edit2, Plus } from "lucide-react";
 import { Section } from "@/components/Section";
 import { ItemEditor } from "@/components/ItemEditor";
 import { PageHeader } from "@/components/PageHeader";
-import { EmptyState } from "@/components/EmptyState";
 import { GoogleCalendarEmbed } from "@/components/GoogleCalendarEmbed";
 import { TaskBoard } from "@/components/TaskBoard";
+import { DeleteButton } from "@/components/DeleteButton";
+import { AddEventForm, AddRoutineForm } from "@/components/AddForms";
 import {
   useOpenItems,
   useSettings,
   useCompletionsForDate,
-  useUnsortedCaptures,
-  useAllItems,
   useItemsCompletedOn,
 } from "@/db/hooks";
 import { routinesDueToday, bucketTodayTasks } from "@/lib/today";
 import { todayStr, formatTime } from "@/lib/time";
 import { useGreeting } from "@/lib/greetings";
 import { markRoutineDone } from "@/db/repositories/routines";
-import { updateItem } from "@/db/repositories/items";
+import { deleteItem, updateItem } from "@/db/repositories/items";
 import type { Item, DraftItem } from "@/lib/schemas";
-import Link from "next/link";
 
 export default function TodayPage() {
   const today = todayStr();
   const items = useOpenItems();       // open + in_progress
   const doneToday = useItemsCompletedOn(today);
-  const allItems = useAllItems();
   const settings = useSettings();
   const completions = useCompletionsForDate(today);
-  const unsortedCaptures = useUnsortedCaptures();
 
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [editDraft, setEditDraft] = useState<DraftItem | null>(null);
+  const [addingEvent, setAddingEvent] = useState(false);
+  const [addingRoutine, setAddingRoutine] = useState(false);
 
   const greeting = useGreeting(settings.userName ?? "");
 
@@ -48,8 +45,8 @@ export default function TodayPage() {
     [items, today]
   );
 
-  // ---- Task board buckets ----
-  const { priorities, todo, inProgress, futureCount } = useMemo(
+  // ---- Task board: To do (by date) / In progress / Waiting ----
+  const { todo, inProgress, waiting } = useMemo(
     () => bucketTodayTasks(items, today),
     [items, today]
   );
@@ -59,32 +56,7 @@ export default function TodayPage() {
     () => routinesDueToday(items, completions, today),
     [items, completions, today]
   );
-
-  // ---- Inbox summary ----
-  const laterCount = useMemo(
-    () =>
-      allItems.filter(
-        (i) =>
-          i.type === "task" &&
-          i.status !== "done" &&
-          !i.dueDate &&
-          !i.condition
-      ).length,
-    [allItems]
-  );
-  const conditionCount = useMemo(
-    () =>
-      allItems.filter(
-        (i) =>
-          i.type === "task" &&
-          i.status !== "done" &&
-          i.condition &&
-          (i.condition.status === "unresolved" || i.condition.status === "active")
-      ).length,
-    [allItems]
-  );
-  const inboxCount = laterCount + conditionCount;
-  const unsortedCount = unsortedCaptures.length;
+  const hasRoutines = items.some((i) => i.type === "routine");
 
   // ---- Edit modal ----
   function openEdit(item: Item) {
@@ -94,10 +66,6 @@ export default function TodayPage() {
       type: item.type,
       title: item.title,
       category: item.category,
-      sourceText: item.sourceText,
-      captureId: item.captureId,
-      datePhrase: item.datePhrase,
-      priority: item.priority,
       dueDate: item.dueDate,
       durationMin: item.durationMin,
       condition: item.condition,
@@ -107,7 +75,6 @@ export default function TodayPage() {
       endTime: item.endTime,
       recurrence: item.recurrence,
       time: item.time,
-      listName: item.listName,
     });
   }
 
@@ -126,20 +93,10 @@ export default function TodayPage() {
       endTime: editDraft.endTime,
       recurrence: editDraft.recurrence,
       time: editDraft.time,
-      listName: editDraft.listName,
-      priority: editDraft.priority,
     });
     setEditingItem(null);
     setEditDraft(null);
   }
-
-  const hasAnything =
-    todayEvents.length > 0 ||
-    priorities.length > 0 ||
-    todo.length > 0 ||
-    inProgress.length > 0 ||
-    doneToday.length > 0 ||
-    routinesItems.length > 0;
 
   return (
     <div>
@@ -153,93 +110,79 @@ export default function TodayPage() {
         })}
       />
 
-      {/* Capture */}
-      <CaptureBox />
-
-      {/* Events today + calendar */}
-      <Section title="Today's events" tone="teal" bare>
-        {todayEvents.length > 0 && (
-          <div className="mb-4">
-            {todayEvents.map((item) => (
-              <div key={item.id} className="flex items-center gap-4 py-3">
-                <span className="w-16 flex-shrink-0 text-right font-mono text-xs font-bold text-teal">
-                  {item.startTime ? formatTime(item.startTime, settings.use12h) : "—"}
-                </span>
-                <span className="text-[0.95rem] text-ink">{item.title}</span>
-                {item.endTime && (
-                  <span className="font-mono text-xs text-muted">
-                    → {formatTime(item.endTime, settings.use12h)}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <details className="group">
-          <summary className="eyebrow flex cursor-pointer select-none items-center gap-2 py-1 transition-colors hover:text-ink">
-            <span className="transition-transform group-open:rotate-90 inline-block">▶</span>
-            Calendar
-          </summary>
-          <div className="mt-3">
-            <GoogleCalendarEmbed />
-          </div>
-        </details>
-      </Section>
-
-      {/* Task board: Priorities / To do / In progress / Done today */}
+      {/* Task board: To do / In progress / Done today */}
       <TaskBoard
-        priorities={priorities}
         todo={todo}
+        waiting={waiting}
         inProgress={inProgress}
         doneToday={doneToday}
-        futureCount={futureCount}
         use12h={settings.use12h}
         onEdit={openEdit}
       />
 
+      {/* Events today */}
+      <Section
+        title="Today's events"
+        tone="teal"
+        action={
+          !addingEvent && (
+            <AddButton label="Add event" onClick={() => setAddingEvent(true)} />
+          )
+        }
+      >
+        {addingEvent && <AddEventForm onClose={() => setAddingEvent(false)} />}
+        {todayEvents.length === 0 ? (
+          <p className="py-3.5 text-sm italic text-faint">No events today.</p>
+        ) : (
+          todayEvents.map((item) => (
+            <EventRow
+              key={item.id}
+              item={item}
+              use12h={settings.use12h}
+              onEdit={openEdit}
+            />
+          ))
+        )}
+      </Section>
+
       {/* Routines */}
-      {routinesItems.length > 0 && (
-        <Section title="Routines today" tone="olive">
-          {routinesItems.map((item) => (
-            <div key={item.id} className="flex items-center justify-between gap-3 py-3.5">
-              <div>
-                <p className="text-[0.95rem] text-ink">{item.title}</p>
-                {item.time && (
-                  <p className="mt-0.5 font-mono text-xs text-muted">{formatTime(item.time, settings.use12h)}</p>
-                )}
-              </div>
-              <button
-                onClick={() => markRoutineDone(item.id, today)}
-                className="btn btn-secondary btn-sm"
-              >
-                <Check size={12} strokeWidth={3} /> Done
-              </button>
-            </div>
-          ))}
-        </Section>
-      )}
+      <Section
+        title="Routines today"
+        tone="olive"
+        action={
+          !addingRoutine && (
+            <AddButton label="Add routine" onClick={() => setAddingRoutine(true)} />
+          )
+        }
+      >
+        {addingRoutine && <AddRoutineForm onClose={() => setAddingRoutine(false)} />}
+        {routinesItems.length === 0 ? (
+          <p className="py-3.5 text-sm italic text-faint">
+            {hasRoutines ? "All done for today." : "No routines yet."}
+          </p>
+        ) : (
+          routinesItems.map((item) => (
+            <RoutineRow
+              key={item.id}
+              item={item}
+              use12h={settings.use12h}
+              onDone={() => markRoutineDone(item.id, today)}
+              onEdit={openEdit}
+            />
+          ))
+        )}
+      </Section>
 
-      {/* Inbox summary link */}
-      {(unsortedCount > 0 || inboxCount > 0) && (
-        <Link
-          href="/inbox"
-          className="mb-4 flex items-center justify-between rounded-2xl border-2 border-dashed border-line px-5 py-4 text-sm text-muted transition-colors hover:border-outline hover:text-ink"
-        >
-          <span className="font-semibold">Inbox</span>
-          <span>
-            {[
-              unsortedCount > 0 && `${unsortedCount} unsorted dump${unsortedCount !== 1 ? "s" : ""}`,
-              inboxCount > 0 && `${inboxCount} later`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </Link>
-      )}
-
-      {!hasAnything && items.length === 0 && (
-        <EmptyState message="Your day is clear. Add something above." />
-      )}
+      {/* Google Calendar */}
+      <details className="group mb-10">
+        <summary className="eyebrow flex cursor-pointer select-none items-center gap-2 py-1 transition-colors hover:text-ink">
+          <span className="transition-transform group-open:rotate-90 inline-block">▶</span>
+          Calendar
+        </summary>
+        <div className="mt-3">
+          <GoogleCalendarEmbed />
+        </div>
+      </details>
 
       {/* Edit modal */}
       {editingItem && editDraft && (
@@ -264,6 +207,84 @@ export default function TodayPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Section rows & controls ──────────────────────────────────────────────────
+
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="btn btn-ghost btn-sm"
+    >
+      <Plus size={13} />
+      Add
+    </button>
+  );
+}
+
+function EventRow({
+  item,
+  use12h,
+  onEdit,
+}: {
+  item: Item;
+  use12h: boolean;
+  onEdit: (item: Item) => void;
+}) {
+  return (
+    <div className="flex items-center gap-4 py-3">
+      <span className="w-16 flex-shrink-0 text-right font-mono text-xs font-bold text-teal">
+        {item.startTime ? formatTime(item.startTime, use12h) : "—"}
+      </span>
+      <span className="min-w-0 text-[0.95rem] text-ink">{item.title}</span>
+      {item.endTime && (
+        <span className="font-mono text-xs text-muted">
+          → {formatTime(item.endTime, use12h)}
+        </span>
+      )}
+      <div className="ml-auto flex flex-shrink-0 items-center gap-0.5">
+        <button onClick={() => onEdit(item)} className="icon-btn" title="Edit">
+          <Edit2 size={15} />
+        </button>
+        <DeleteButton onDelete={() => deleteItem(item.id)} />
+      </div>
+    </div>
+  );
+}
+
+function RoutineRow({
+  item,
+  use12h,
+  onDone,
+  onEdit,
+}: {
+  item: Item;
+  use12h: boolean;
+  onDone: () => void;
+  onEdit: (item: Item) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3.5">
+      <div className="min-w-0">
+        <p className="text-[0.95rem] text-ink">{item.title}</p>
+        {item.time && (
+          <p className="mt-0.5 font-mono text-xs text-muted">{formatTime(item.time, use12h)}</p>
+        )}
+      </div>
+      <div className="flex flex-shrink-0 items-center gap-0.5">
+        <button onClick={() => onEdit(item)} className="icon-btn" title="Edit">
+          <Edit2 size={15} />
+        </button>
+        <DeleteButton onDelete={() => deleteItem(item.id)} />
+        <button onClick={onDone} className="btn btn-secondary btn-sm ml-1.5">
+          <Check size={12} strokeWidth={3} /> Done
+        </button>
+      </div>
     </div>
   );
 }

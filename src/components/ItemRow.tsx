@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Calendar, Trash2, Clock, Edit2, X } from "lucide-react";
+import { Check, Calendar, Clock, Edit2 } from "lucide-react";
 import type { Category, Item } from "@/lib/schemas";
 import { markDone, deleteItem, postponeItem } from "@/db/repositories/items";
 import { PostponeMenu } from "./PostponeMenu";
+import { DeleteButton } from "./DeleteButton";
 import { formatDate, formatTime } from "@/lib/time";
 
 const CATEGORY_TONE: Record<Category, string> = {
@@ -35,7 +36,6 @@ export function ItemRow({
   extraActions,
 }: ItemRowProps) {
   const [showPostpone, setShowPostpone] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function handleComplete() {
     await markDone(item.id);
@@ -43,14 +43,6 @@ export function ItemRow({
 
   async function handlePostpone(dueDate: string | undefined) {
     await postponeItem(item.id, dueDate);
-  }
-
-  async function handleDelete() {
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
-    await deleteItem(item.id);
   }
 
   const isTask = item.type === "task";
@@ -146,31 +138,7 @@ export function ItemRow({
             <Edit2 size={15} />
           </button>
         )}
-        {confirmDelete ? (
-          <div className="flex items-center gap-1">
-            <button
-              onClick={handleDelete}
-              className="btn btn-danger btn-sm"
-            >
-              Delete
-            </button>
-            <button
-              onClick={() => setConfirmDelete(false)}
-              className="icon-btn"
-              title="Keep"
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={handleDelete}
-            className="icon-btn icon-btn-danger"
-            title="Delete"
-          >
-            <Trash2 size={15} />
-          </button>
-        )}
+        <DeleteButton onDelete={() => deleteItem(item.id)} />
       </div>
     </div>
   );
