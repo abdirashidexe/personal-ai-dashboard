@@ -4,8 +4,11 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import {
   applyTheme,
+  applyStyle,
+  getCurrentStyle,
   getStoredTheme,
   resolveTheme,
+  resolveStyle,
   storeTheme,
   systemTheme,
   type Theme,
@@ -28,9 +31,10 @@ export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const isDark = theme === "dark";
 
-  // React's dev Strict Mode remount strips the attribute set by the head script.
+  // React's dev Strict Mode remount strips the attributes set by the head script.
   useLayoutEffect(() => {
     applyTheme(resolveTheme());
+    applyStyle(resolveStyle());
   }, []);
 
   // Follow the OS setting until the user picks a theme explicitly.
@@ -47,8 +51,9 @@ export function ThemeToggle() {
     const next: Theme = isDark ? "light" : "dark";
     storeTheme(next);
 
+    const isMinimal = getCurrentStyle() === "minimal";
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!document.startViewTransition || reduceMotion) {
+    if (!document.startViewTransition || reduceMotion || isMinimal) {
       applyTheme(next);
       return;
     }

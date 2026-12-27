@@ -3,7 +3,7 @@ import { Amoeba, Atom, Boomerang, Starburst } from "./shapes";
 /** Flat UPA-style scenery that sits behind the page content. */
 export function Backdrop() {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div aria-hidden="true" className="decor pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <Amoeba className="absolute -right-40 top-28 w-[460px] rotate-12 text-rust opacity-[0.14] dark:opacity-[0.12]" />
       <Boomerang className="absolute -left-28 bottom-6 w-[420px] -rotate-12 text-olive opacity-[0.2] dark:opacity-[0.18]" />
       <div className="halftone absolute -bottom-10 right-[8%] size-56 rounded-full text-tan opacity-25 dark:opacity-20" />

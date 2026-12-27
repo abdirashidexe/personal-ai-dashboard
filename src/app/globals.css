@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant minimal (&:where([data-style="minimal"], [data-style="minimal"] *));
 
 /* ---------------------------------------------------------------------------
    Palette — "Day" (light) and "Night" (dark)
@@ -30,6 +31,15 @@
   --grain-opacity: 0.32;
   --grain-blend: multiply;
   color-scheme: light;
+
+  /* Font-stack tokens — override in [data-style="minimal"] to use system fonts */
+  --app-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
+  --app-display: var(--font-fraunces), Georgia, serif;
+  --app-mono: var(--font-space-mono), ui-monospace, monospace;
+
+  /* Layout tokens */
+  --nav-bg: var(--paper);
+  --card-head: color-mix(in oklab, var(--outline) 8%, var(--card));
 }
 
 [data-theme="dark"] {
@@ -57,6 +67,81 @@
   --grain-opacity: 0.18;
   --grain-blend: screen;
   color-scheme: dark;
+
+  --nav-bg: var(--paper);
+  --card-head: color-mix(in oklab, var(--outline) 8%, var(--card));
+}
+
+/* ---------------------------------------------------------------------------
+   Minimal — light palette
+   --------------------------------------------------------------------------- */
+[data-style="minimal"] {
+  --paper: #f9fafb;
+  --card: #ffffff;
+  --sunk: #f3f4f6;
+  --ink: #111827;
+  --muted: #6b7280;
+  --faint: #9ca3af;
+  --line: #e5e7eb;
+  --outline: #d1d5db;
+  --scrim: rgb(0 0 0 / 0.4);
+
+  /* Blue as primary (--rust slot) */
+  --rust: #2563eb;
+  --rust-deep: #1d4ed8;
+  /* Subtle blue tint for hover highlights (--mustard slot) */
+  --mustard: #dbeafe;
+  --olive: #3b82f6;
+  --teal: #22c55e;
+  --tan: #9ca3af;
+  --danger: #dc2626;
+  --on-accent: #ffffff;
+  --on-mustard: #1e40af;
+
+  --tint-amount: 8%;
+  --grain-opacity: 0;
+  --grain-blend: normal;
+  color-scheme: light;
+
+  --app-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --app-display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --app-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --nav-bg: #ffffff;
+  --card-head: #f3f4f6;
+}
+
+/* ---------------------------------------------------------------------------
+   Minimal — dark palette
+   --------------------------------------------------------------------------- */
+[data-style="minimal"][data-theme="dark"] {
+  --paper: #0d1117;
+  --card: #161b22;
+  --sunk: #0d1117;
+  --ink: #e6edf3;
+  --muted: #8b949e;
+  --faint: #6e7681;
+  --line: #21262d;
+  --outline: #30363d;
+  --scrim: rgb(0 0 0 / 0.6);
+
+  --rust: #3b82f6;
+  --rust-deep: #60a5fa;
+  --mustard: #1e3a5f;
+  --olive: #93c5fd;
+  --teal: #22c55e;
+  --tan: #8b949e;
+  --danger: #f85149;
+  --on-accent: #ffffff;
+  --on-mustard: #bfdbfe;
+
+  --tint-amount: 8%;
+  --grain-opacity: 0;
+  --grain-blend: normal;
+  color-scheme: dark;
+
+  --nav-bg: #161b22;
+  --card-head: #21262d;
 }
 
 @theme inline {
@@ -79,9 +164,9 @@
   --color-on-accent: var(--on-accent);
   --color-on-mustard: var(--on-mustard);
 
-  --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
-  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-sans: var(--app-sans);
+  --font-display: var(--app-display);
+  --font-mono: var(--app-mono);
 }
 
 /* ---------------------------------------------------------------------------
@@ -458,4 +543,241 @@
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* ===========================================================================
+   MINIMAL STYLE OVERRIDES
+   All rules scoped to [data-style="minimal"] — Mid-Century is untouched.
+   =========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   Decorative elements hidden in Minimal
+   --------------------------------------------------------------------------- */
+[data-style="minimal"] .decor {
+  display: none !important;
+}
+
+/* Paper grain */
+[data-style="minimal"] body::after {
+  display: none;
+}
+
+/* Decorative SVG backdrop */
+[data-style="minimal"] .halftone {
+  display: none;
+}
+
+/* Diner trim stripe */
+[data-style="minimal"] .trim {
+  display: none;
+}
+
+/* Animated classes — freeze them so nothing bounces or twinkles */
+[data-style="minimal"] .animate-jiggle,
+[data-style="minimal"] .animate-twinkle,
+[data-style="minimal"] .animate-on-air {
+  animation: none !important;
+}
+
+/* Arbitrary inline shadows (shadow-[…] in JSX) */
+[data-style="minimal"] [class*="shadow-["] {
+  box-shadow: none !important;
+}
+
+/* Display font — drop the hand-lettered variation axes */
+[data-style="minimal"] .font-display {
+  font-variation-settings: normal;
+}
+
+/* ---------------------------------------------------------------------------
+   Focus & scrollbar
+   --------------------------------------------------------------------------- */
+[data-style="minimal"] :focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+
+[data-style="minimal"] ::-webkit-scrollbar-thumb {
+  background: var(--outline);
+  border-color: var(--paper);
+}
+
+/* ---------------------------------------------------------------------------
+   Cards
+   --------------------------------------------------------------------------- */
+@layer components {
+  [data-style="minimal"] .card {
+    border: 1px solid var(--outline);
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  [data-style="minimal"] .card-tint {
+    background-color: color-mix(in oklab, var(--tint, var(--mustard)) var(--tint-amount), var(--card));
+  }
+
+  [data-style="minimal"] .rows > :not(:last-child) {
+    border-bottom: 1px solid var(--line);
+    border-bottom-style: solid;
+  }
+
+  /* Card header bar (used by Section in minimal mode) */
+  .card-head {
+    padding: 0.6rem 1.25rem;
+    background-color: var(--card-head);
+    border-bottom: 1px solid var(--outline);
+    border-radius: 8px 8px 0 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.03em;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Buttons
+     --------------------------------------------------------------------------- */
+  [data-style="minimal"] .btn {
+    border-radius: 6px;
+    border-width: 1px;
+    box-shadow: none;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  [data-style="minimal"] .btn:hover:not(:disabled),
+  [data-style="minimal"] .btn:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+  [data-style="minimal"] .btn-sm {
+    box-shadow: none;
+  }
+  [data-style="minimal"] .btn-sm:hover:not(:disabled) {
+    box-shadow: none;
+  }
+  [data-style="minimal"] .btn-primary {
+    background-color: var(--rust);
+    color: var(--on-accent);
+    border-color: var(--rust);
+    --btn-pop: transparent;
+  }
+  [data-style="minimal"] .btn-primary:hover:not(:disabled) {
+    background-color: var(--rust-deep);
+    border-color: var(--rust-deep);
+  }
+  [data-style="minimal"] .btn-accent {
+    background-color: var(--rust);
+    color: var(--on-accent);
+    border-color: var(--rust);
+  }
+  [data-style="minimal"] .btn-secondary {
+    background-color: var(--card);
+    color: var(--ink);
+    border-color: var(--outline);
+    --btn-pop: transparent;
+  }
+  [data-style="minimal"] .btn-secondary:hover:not(:disabled) {
+    background-color: var(--sunk);
+  }
+  [data-style="minimal"] .btn-mustard {
+    background-color: var(--sunk);
+    color: var(--ink);
+    border-color: var(--outline);
+    --btn-pop: transparent;
+  }
+  [data-style="minimal"] .btn-danger {
+    background-color: var(--danger);
+    color: #ffffff;
+    border-color: var(--danger);
+    --btn-pop: transparent;
+  }
+  [data-style="minimal"] .btn-danger:hover:not(:disabled) {
+    filter: brightness(0.9);
+  }
+  [data-style="minimal"] .btn-ghost {
+    color: var(--muted);
+  }
+  [data-style="minimal"] .btn-ghost:hover:not(:disabled),
+  [data-style="minimal"] .btn-ghost:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    color: var(--ink);
+    background-color: var(--sunk);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Icon buttons
+     --------------------------------------------------------------------------- */
+  [data-style="minimal"] .icon-btn:hover {
+    color: var(--ink);
+    background-color: var(--sunk);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Form fields
+     --------------------------------------------------------------------------- */
+  [data-style="minimal"] .field {
+    border-width: 1px;
+    border-radius: 6px;
+  }
+  [data-style="minimal"] .field:focus,
+  [data-style="minimal"] .field:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--rust) 25%, transparent);
+  }
+  [data-style="minimal"] .field-sm {
+    border-radius: 4px;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Labels & eyebrows
+     --------------------------------------------------------------------------- */
+  [data-style="minimal"] .label {
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  [data-style="minimal"] .eyebrow {
+    letter-spacing: 0.05em;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Chips
+     --------------------------------------------------------------------------- */
+  [data-style="minimal"] .chip {
+    border-radius: 4px;
+    border-width: 1px;
+  }
+  [data-style="minimal"] .chip::before {
+    display: none;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Theme switch (flat pill: gray track / blue when dark-mode active)
+     --------------------------------------------------------------------------- */
+  [data-style="minimal"] .theme-switch {
+    background-color: var(--outline);
+    border-width: 1px;
+    box-shadow: none;
+    border-radius: 999px;
+    transition: background-color 200ms ease;
+  }
+  [data-style="minimal"] .theme-switch[aria-checked="true"] {
+    background-color: var(--rust);
+    background-image: none;
+  }
+  [data-style="minimal"] .theme-switch-knob {
+    background-color: #ffffff;
+    border-width: 0;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+    transition: transform 200ms ease;
+  }
+  [data-style="minimal"] .theme-switch[aria-checked="true"] .theme-switch-knob {
+    background-color: #ffffff;
+  }
+}
+
+/* Iris wipe — disable in minimal (also guarded in JS, this is a safety net) */
+:root[data-style="minimal"]::view-transition-old(root),
+:root[data-style="minimal"]::view-transition-new(root) {
+  animation: none;
 }

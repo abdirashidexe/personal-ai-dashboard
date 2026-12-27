@@ -193,7 +193,7 @@ export default function FocusPage() {
       <div className="card pop-mustard relative mb-10 overflow-hidden p-5">
         <Atom
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-8 -right-6 w-40 text-teal opacity-20"
+          className="decor pointer-events-none absolute -bottom-8 -right-6 w-40 text-teal opacity-20"
         />
 
         {/* Segmented control */}
@@ -248,7 +248,7 @@ export default function FocusPage() {
 
         {/* Grand total */}
         <div className="relative mt-5 flex items-end gap-3">
-          <Starburst size={30} rays={8} className="mb-2 text-rust" />
+          <Starburst size={30} rays={8} className="decor mb-2 text-rust" />
           <span className="font-display text-5xl font-black sm:text-6xl leading-none tracking-tight text-ink tabular-nums">
             {formatTotal(grandTotal)}
           </span>

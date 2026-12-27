@@ -38,6 +38,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
+      data-style="midcentury"
       suppressHydrationWarning
       className={`h-full ${fraunces.variable} ${jost.variable} ${spaceMono.variable}`}
     >
@@ -64,7 +65,7 @@ export default function RootLayout({
         <Suspense>
           <Nav />
         </Suspense>
-        <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 sm:py-12">
+        <main className="mx-auto max-w-3xl px-5 py-9 sm:px-6 sm:py-12 minimal:max-w-[900px]">
           <Suspense>{children}</Suspense>
         </main>
       </body>

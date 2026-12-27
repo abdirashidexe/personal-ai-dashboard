@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Download, Upload, Trash2 } from "lucide-react";
 import { SITE_ICONS, SITE_ICON_NAMES, DEFAULT_SITE_ICON } from "@/lib/siteIcons";
@@ -10,10 +11,32 @@ import { exportAll, importAll, clearAll } from "@/db/repositories/backup";
 import type { Settings } from "@/lib/schemas";
 import { PageHeader } from "@/components/PageHeader";
 import { Starburst } from "@/components/retro/shapes";
+import { applyStyle, storeStyle, type SiteStyle } from "@/lib/theme";
+
+// ---------------------------------------------------------------------------
+// Site-style store (mirrors ThemeToggle's useSyncExternalStore pattern)
+// ---------------------------------------------------------------------------
+function subscribeStyle(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-style"],
+  });
+  return () => observer.disconnect();
+}
+const getStyleSnapshot = (): SiteStyle =>
+  document.documentElement.dataset.style === "minimal" ? "minimal" : "midcentury";
+const getStyleServerSnapshot = (): SiteStyle => "midcentury";
 
 export default function SettingsPage() {
   const settings = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
+  const siteStyle = useSyncExternalStore(subscribeStyle, getStyleSnapshot, getStyleServerSnapshot);
+
+  function handleStyleChange(style: SiteStyle) {
+    storeStyle(style);
+    applyStyle(style);
+  }
 
   const [importError, setImportError] = useState<string | null>(null);
   const [importOk, setImportOk] = useState(false);
@@ -77,6 +100,34 @@ export default function SettingsPage() {
         <h2 className="mb-5 font-display text-2xl font-bold text-ink">Preferences</h2>
 
         <div className="space-y-5">
+          {/* Site style */}
+          <div>
+            <label className="label mb-2">Site style</label>
+            <p className="mb-3 text-xs text-muted">Switch between the two visual styles. The light/dark toggle works in both.</p>
+            <div className="flex gap-3">
+              {(
+                [
+                  { value: "midcentury", label: "Mid-Century Modern", desc: "Warm palette, cut-paper cards, starbursts" },
+                  { value: "minimal", label: "Minimal", desc: "Flat, neutral, gets out of the way" },
+                ] as { value: SiteStyle; label: string; desc: string }[]
+              ).map(({ value, label, desc }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => handleStyleChange(value)}
+                  aria-pressed={siteStyle === value}
+                  className={[
+                    "btn flex-1 flex-col items-start gap-0.5 normal-case tracking-normal text-sm font-medium py-3 px-4",
+                    siteStyle === value ? "btn-primary" : "btn-secondary",
+                  ].join(" ")}
+                >
+                  <span className="font-semibold">{label}</span>
+                  <span className="text-[0.72rem] opacity-70 font-normal">{desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Your name */}
           <div>
             <label className="label">Your name</label>
@@ -240,7 +291,7 @@ export default function SettingsPage() {
         style={{ "--tint": "var(--danger)" } as React.CSSProperties}
       >
         <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-bold text-danger">
-          <Starburst size={18} rays={8} />
+          <Starburst size={18} rays={8} className="decor" />
           Danger zone
         </h2>
 

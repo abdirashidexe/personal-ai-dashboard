@@ -66,7 +66,7 @@ export function CaptureBox() {
     <div className="card pop-mustard relative mb-12 overflow-hidden p-6 sm:p-7">
       <Boomerang
         aria-hidden="true"
-        className="pointer-events-none absolute -right-6 -top-5 w-36 rotate-[200deg] text-rust opacity-15"
+        className="decor pointer-events-none absolute -right-6 -top-5 w-36 rotate-[200deg] text-rust opacity-15"
       />
       <h2 className="relative font-display text-2xl font-bold text-ink">
         What&apos;s on your mind?
